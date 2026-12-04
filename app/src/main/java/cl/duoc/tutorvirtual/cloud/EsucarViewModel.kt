@@ -1,0 +1,96 @@
+package cl.duoc.tutorvirtual.cloud
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
+
+data class EsucarUiState(
+    val loading: Boolean=true,
+    val profile: Profile?=null,
+    val milestones: List<Milestone> = emptyList(),
+    val submissions: List<Submission> = emptyList(),
+    val students: List<Profile> = emptyList(),
+    val error: String?=null,
+    val notice: String?=null
+)
+
+private fun userError(t: Throwable): String = when(t) {
+    is HttpException -> when(t.code()) {
+        400,401 -> "Credenciales incorrectas o sesión expirada."
+        403 -> "No tienes autorización para esta acción."
+        409 -> "Se detectó un conflicto. Actualiza la información."
+        else -> "El servidor devolvió un error (" + t.code() + ")."
+    }
+    is IOException -> "No hay conexión con el servidor."
+    else -> t.message?.take(150) ?: "No fue posible completar la operación."
+}
+
+class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
+    private val mutable=MutableStateFlow(EsucarUiState())
+    val state=mutable.asStateFlow()
+    init { if(repo.hasSession()) load() else mutable.update { it.copy(loading=false) } }
+
+    private fun execute(block: suspend()->Unit) {
+        viewModelScope.launch {
+            mutable.update { it.copy(loading=true,error=null,notice=null) }
+            try { block() }
+            catch(e:Exception) { mutable.update { it.copy(error=userError(e)) } }
+            finally { mutable.update { it.copy(loading=false) } }
+        }
+    }
+
+    fun login(email:String,password:String)=execute {
+        val profile=repo.signIn(email,password)
+        mutable.update { it.copy(profile=profile) }
+        refreshLists()
+    }
+
+    fun load()=execute {
+        mutable.update { it.copy(profile=repo.currentProfile()) }
+        refreshLists()
+    }
+
+    private suspend fun refreshLists() {
+        val milestones=repo.milestones()
+        val submissions=repo.submissions()
+        val students=if(mutable.value.profile?.role=="TEACHER")
+            repo.visibleProfiles().filter { it.role=="STUDENT" } else emptyList()
+        mutable.update { it.copy(milestones=milestones,submissions=submissions,students=students) }
+    }
+
+    fun refresh()=execute {
+        mutable.update { it.copy(profile=repo.currentProfile()) }
+        refreshLists()
+    }
+
+    fun updateMilestone(id:Long,status:String)=execute {
+        repo.saveProgress(id,status)
+        refreshLists()
+        mutable.update { it.copy(notice="Avance guardado en PostgreSQL.") }
+    }
+
+    fun review(id:String,decision:String,comment:String)=execute {
+        repo.review(id,decision,comment)
+        refreshLists()
+        mutable.update { it.copy(notice="Revisión registrada.") }
+    }
+
+    fun signOut() {
+        repo.clearSession()
+        mutable.value=EsucarUiState(loading=false)
+    }
+
+    class Factory(private val repo:EsucarRepository): ViewModelProvider.Factory {
+        override fun <T:ViewModel> create(modelClass:Class<T>):T {
+            require(modelClass.isAssignableFrom(EsucarViewModel::class.java))
+            @Suppress("UNCHECKED_CAST")
+            return EsucarViewModel(repo) as T
+        }
+    }
+}
