@@ -297,7 +297,7 @@ private fun ProfilePage(profile:Profile,vm:EsucarViewModel,appearance:Appearance
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 AppearanceMode.entries.forEach { mode ->
                     Surface(
-                        onClick = { appearance.setMode(mode) },
+                        onClick = { appearance.chooseMode(mode) },
                         modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
                         shape=RoundedCornerShape(14.dp),
                         color=if (appearance.mode==mode) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
