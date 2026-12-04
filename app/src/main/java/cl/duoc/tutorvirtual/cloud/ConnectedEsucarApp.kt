@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,51 +103,124 @@ private fun LoginPage(loading: Boolean, error: String?, onLogin: (String,String)
 private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance: AppearancePreference) {
     val profile = state.profile ?: return
     val teacher = profile.role == "TEACHER"
-    var selected by rememberSaveable { mutableStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
     var milestoneId by rememberSaveable { mutableLongStateOf(-1L) }
-    val tabs = if (teacher) listOf("Inicio", "Revisiones", "Perfil") else listOf("Inicio", "Hitos", "Perfil")
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            Surface(shadowElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("ESUCAR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(if (teacher) "Portal del profesor guía" else "Portal del estudiante", style = MaterialTheme.typography.labelSmall)
+    val tabs = if (teacher)
+        listOf("Inicio", "Revisiones", "FAQ", "Calendario", "Perfil")
+    else listOf("Inicio", "Hitos", "FAQ", "Calendario", "Perfil")
+
+    val glyphs = listOf("⌂", "☷", "?", "▦", "◉")
+    val select: (Int) -> Unit = { index ->
+        selected = index
+        milestoneId = -1L
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isTablet = maxWidth >= 720.dp
+
+        @Composable
+        fun contentArea() {
+            Column(Modifier.fillMaxSize()) {
+                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (state.error != null) MessageBanner(state.error, true)
+                if (state.notice != null) MessageBanner(state.notice, false)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.fillMaxSize().widthIn(max = 1060.dp)) {
+                        when(selected) {
+                            0 -> HomePage(state, teacher, onOpenWork = { select(1) })
+                            1 -> if (teacher) TeacherPage(state, vm) else {
+                                if (isTablet) {
+                                    Row(Modifier.fillMaxSize()) {
+                                        Box(Modifier.weight(1f)) {
+                                            MilestonesPage(state) { milestoneId = it.id }
+                                        }
+                                        VerticalDivider()
+                                        Box(Modifier.weight(1.15f)) {
+                                            val current = state.milestones.firstOrNull { it.id == milestoneId }
+                                            if (current == null) {
+                                                Box(Modifier.fillMaxSize().padding(24.dp),
+                                                    contentAlignment = Alignment.Center) {
+                                                    DetailCard("Selecciona un hito",
+                                                        "Elige una etapa en la lista para revisar sus detalles y registrar avances.")
+                                                }
+                                            } else StudentDetailPage(current,state,vm,onBack={milestoneId=-1L})
+                                        }
+                                    }
+                                } else {
+                                    val current = state.milestones.firstOrNull { it.id == milestoneId }
+                                    if(current == null) MilestonesPage(state) { milestoneId = it.id }
+                                    else StudentDetailPage(current,state,vm,onBack={milestoneId=-1L})
+                                }
+                            }
+                            2 -> FaqRemotePage(state)
+                            3 -> CalendarRemotePage(state)
+                            else -> ProfilePage(profile,vm,appearance)
+                        }
                     }
-                    TextButton(onClick = vm::refresh, enabled = !state.loading, modifier = Modifier.heightIn(min = 48.dp)) { Text("Actualizar") }
-                }
-            }
-        },
-        bottomBar = {
-            NavigationBar {
-                tabs.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { selected = index; milestoneId = -1L },
-                        icon = { Text(listOf("⌂","☷","◉")[index], style = MaterialTheme.typography.titleLarge) },
-                        label = { Text(tab) }
-                    )
                 }
             }
         }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (state.error != null) MessageBanner(state.error, true)
-            if (state.notice != null) MessageBanner(state.notice, false)
-            when(selected) {
-                0 -> HomePage(state, teacher, onOpenWork = { selected = 1 })
-                1 -> if (teacher) TeacherPage(state, vm) else {
-                    val current = state.milestones.firstOrNull { it.id == milestoneId }
-                    if (current == null) MilestonesPage(state) { milestoneId = it.id }
-                    else StudentDetailPage(current, state, vm, onBack = { milestoneId = -1L })
+
+        if (isTablet) {
+            Row(Modifier.fillMaxSize()) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    Spacer(Modifier.height(14.dp))
+                    tabs.forEachIndexed { index, tab ->
+                        NavigationRailItem(
+                            selected = selected == index,
+                            onClick = { select(index) },
+                            icon = { Text(glyphs[index],style=MaterialTheme.typography.titleLarge) },
+                            label = { Text(tab) },
+                            alwaysShowLabel = true,
+                            modifier = Modifier.heightIn(min=60.dp)
+                        )
+                    }
                 }
-                else -> ProfilePage(profile, vm, appearance)
+                VerticalDivider()
+                Scaffold(
+                    modifier=Modifier.weight(1f),
+                    containerColor=MaterialTheme.colorScheme.background,
+                    topBar = { AcademicHeader(teacher, state.loading, vm::refresh) }
+                ) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { contentArea() } }
+            }
+        } else {
+            Scaffold(
+                containerColor=MaterialTheme.colorScheme.background,
+                topBar={ AcademicHeader(teacher,state.loading,vm::refresh) },
+                bottomBar={
+                    NavigationBar {
+                        tabs.forEachIndexed { index, tab ->
+                            NavigationBarItem(
+                                selected=selected==index,
+                                onClick={select(index)},
+                                icon={Text(glyphs[index],style=MaterialTheme.typography.titleLarge)},
+                                label={Text(tab)}
+                            )
+                        }
+                    }
+                }
+            ) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { contentArea() } }
+        }
+    }
+}
+
+@Composable
+private fun AcademicHeader(teacher:Boolean, loading:Boolean, onRefresh:()->Unit) {
+    Surface(shadowElevation=1.dp) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=18.dp, vertical=10.dp),
+            horizontalArrangement=Arrangement.SpaceBetween,
+            verticalAlignment=Alignment.CenterVertically
+        ) {
+            Column {
+                Text("ESUCAR",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
+                Text(if(teacher) "Portal del profesor guía" else "Portal del estudiante",
+                    style=MaterialTheme.typography.labelSmall,
+                    color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick=onRefresh,enabled=!loading,modifier=Modifier.heightIn(min=48.dp)) {
+                Text("Actualizar")
             }
         }
     }
