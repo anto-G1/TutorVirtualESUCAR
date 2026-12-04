@@ -33,6 +33,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
@@ -136,7 +139,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                                 if (isTablet) {
                                     Row(Modifier.fillMaxSize()) {
                                         Box(Modifier.weight(1f)) {
-                                            MilestonesPage(state) { milestoneId = it.id }
+                                            MilestonesPage(state, selectedId = milestoneId) { milestoneId = it.id }
                                         }
                                         VerticalDivider()
                                         Box(Modifier.weight(1.15f)) {
@@ -152,13 +155,13 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                                     }
                                 } else {
                                     val current = state.milestones.firstOrNull { it.id == milestoneId }
-                                    if(current == null) MilestonesPage(state) { milestoneId = it.id }
+                                    if(current == null) MilestonesPage(state, selectedId = milestoneId) { milestoneId = it.id }
                                     else StudentDetailPage(current,state,vm,onBack={milestoneId=-1L})
                                 }
                             }
                             2 -> FaqRemotePage(state)
                             3 -> CalendarRemotePage(state, vm::refresh)
-                            else -> ProfilePage(profile,vm,appearance)
+                            else -> ProfilePage(profile,state.programs,vm,appearance)
                         }
                     }
                 }
@@ -354,13 +357,13 @@ private fun DetailCard(title:String,subtitle:String) {
 }
 
 @Composable
-private fun MilestonesPage(state:EsucarUiState,onOpen:(Milestone)->Unit) {
+private fun MilestonesPage(state:EsucarUiState,selectedId:Long = -1L,onOpen:(Milestone)->Unit) {
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         item { IntroSection("Seguimiento","Mis hitos","Avances registrados en el servidor, asociados a tu cuenta.") }
         if(state.milestones.isEmpty()) item { DetailCard("Todavía no hay hitos","Revisa la asignación de tu programa o tu conexión con el servidor.") }
         items(state.milestones,key={it.id}) { milestone ->
             val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
-            Card(modifier=Modifier.fillMaxWidth().clickable { onOpen(milestone) },shape=RoundedCornerShape(18.dp)) {
+            Card(modifier=Modifier.fillMaxWidth().clickable { onOpen(milestone) },shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=if (milestone.id==selectedId) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),border=if(milestone.id==selectedId) androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.primary) else null) {
                 Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Text("ETAPA ${milestone.position}",style=MaterialTheme.typography.labelSmall,color=accentText())
                     Text(milestone.title,style=MaterialTheme.typography.titleLarge)
@@ -381,15 +384,15 @@ private fun statusLabel(status:String):String = when(status) {
 private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarViewModel,onBack:()->Unit) {
     val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        item { TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)) { Text("← Volver a hitos") } }
+        
         item { IntroSection("ETAPA ${milestone.position}",milestone.title,milestone.description) }
         item { Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Text("Estado actual",style=MaterialTheme.typography.titleMedium); StatusBadge(statusKind(current?.status)) } } }
         if(current?.status=="APPROVED") item { DetailCard("Hito aprobado","Solo un profesor guía puede modificar una aprobación.") }
         else {
             item { Text("Actualizar avance",style=MaterialTheme.typography.titleMedium) }
-            item { Button(onClick={vm.updateMilestone(milestone.id,"NOT_STARTED")},enabled=!state.loading,modifier=Modifier.fillMaxWidth()) {Text("Marcar por iniciar")} }
-            item { Button(onClick={vm.updateMilestone(milestone.id,"IN_PROGRESS")},enabled=!state.loading,modifier=Modifier.fillMaxWidth()) {Text("Marcar en desarrollo")} }
-            item { Button(onClick={vm.updateMilestone(milestone.id,"SUBMITTED")},enabled=!state.loading,modifier=Modifier.fillMaxWidth()) {Text("Enviar a revisión")} }
+            item { OutlinedButton(onClick={vm.updateMilestone(milestone.id,"NOT_STARTED")},enabled=!state.loading && current?.status!="NOT_STARTED",modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text("Marcar por iniciar")} }
+            item { OutlinedButton(onClick={vm.updateMilestone(milestone.id,"IN_PROGRESS")},enabled=!state.loading && current?.status!="IN_PROGRESS",modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text("Marcar en desarrollo")} }
+            item { Button(onClick={vm.updateMilestone(milestone.id,"SUBMITTED")},enabled=!state.loading && current?.status!="SUBMITTED",modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text("Enviar a revisión")} }
             item { Text("La confirmación solo se muestra cuando el servidor acepta el cambio.",style=MaterialTheme.typography.bodySmall) }
         }
     }
@@ -432,12 +435,12 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
 }
 
 @Composable
-private fun ProfilePage(profile:Profile,vm:EsucarViewModel,appearance:AppearancePreference) {
+private fun ProfilePage(profile:Profile,programs:List<AcademicProgram>,vm:EsucarViewModel,appearance:AppearancePreference) {
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { IntroSection("Cuenta académica","Mi perfil","Tu rol se determina mediante autorización del servidor.") }
-        item { DetailCard("Nombre",profile.displayName) }
+        item { DetailCard("Nombre",profile.displayName.takeUnless { it.isBlank() || it.equals("Usuario",ignoreCase=true) } ?: "Nombre pendiente de actualización") }
         item { DetailCard("Rol",if(profile.role=="TEACHER") "Profesor guía" else "Estudiante") }
-        item { DetailCard("Programa",profile.programId?.toString() ?: "Por asignar") }
+        item { val program = programs.firstOrNull { it.id == profile.programId }; DetailCard("Programa", program?.let { "${it.name} · Promoción ${it.cohort}" } ?: if (profile.programId == null) "Por asignar" else "Programa académico no disponible") }
         item { Text("Apariencia",style=MaterialTheme.typography.titleMedium) }
         item { Text("Elige la visualización más cómoda para estudiar. Automático sigue la configuración de tu teléfono.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
         item {
@@ -638,7 +641,7 @@ private fun CalendarItemCard(
         Column(Modifier.padding(20.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(title,style=MaterialTheme.typography.titleMedium)
             Text(
-                if (end.isNullOrBlank() || start == end) start else "$start — $end",
+                if (end.isNullOrBlank() || start == end) formatEsucarDate(start) else "${formatEsucarDate(start)} — ${formatEsucarDate(end)}",
                 color=MaterialTheme.colorScheme.primary,
                 style=MaterialTheme.typography.titleSmall
             )
@@ -653,3 +656,6 @@ private fun CalendarItemCard(
         }
     }
 }
+
+private val esucarDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-CL"))
+private fun formatEsucarDate(iso: String): String = runCatching { LocalDate.parse(iso).format(esucarDateFormat) }.getOrDefault(iso)
