@@ -527,88 +527,129 @@ private fun FaqRemotePage(state: EsucarUiState) {
     }
 }
 
-/** Fechas dinámicas por programa, sin inventar hitos ni calendarios. */
+/** Separa fechas por programa del calendario general histórico de 2026. */
 @Composable
 private fun CalendarRemotePage(state: EsucarUiState, onRefresh: () -> Unit) {
     val programId = state.profile?.programId
-    val entries = state.calendar.filter { programId == null || it.programId == programId }
+    val programDates = state.calendar.filter { programId != null && it.programId == programId }
+    val generalDates = state.institutionalEvents.filter { it.academicYear == 2026 }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        IntroSection(
-            "Planificación", "Calendario académico",
-            "Fechas oficiales publicadas para el programa académico. La institución puede actualizarlas."
-        )
-        if (entries.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f),contentAlignment = Alignment.Center) {
+        item {
+            IntroSection(
+                "Planificación", "Calendario académico",
+                "Consulta los hitos de tu programa y las actividades institucionales publicadas."
+            )
+        }
+        item {
+            Text(
+                "Fechas sujetas a modificaciones por la Escuela. Confirma cualquier entrega con tu profesor guía.",
+                style=MaterialTheme.typography.bodyMedium,
+                color=MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            Text("Mi programa", style=MaterialTheme.typography.titleLarge)
+        }
+        if (programDates.isEmpty()) {
+            item {
+                DetailCard(
+                    "Sin fechas particulares confirmadas",
+                    "No existen fechas cargadas para este programa. Esto no significa que no haya entregas pendientes."
+                )
+            }
+        } else {
+            items(programDates, key = { "program_${it.id}" }) { event ->
+                CalendarItemCard(
+                    title=event.title, start=event.startsOn, end=event.endsOn,
+                    note=event.note,
+                    source=event.sourceDocument
+                )
+            }
+        }
+
+        item { Spacer(Modifier.height(8.dp)) }
+        item {
+            Text("Actividades institucionales · 2026",
+                style=MaterialTheme.typography.titleLarge)
+        }
+        item {
+            Text(
+                "Calendario general del año 2026: se presenta como referencia documental, no como calendario vigente de 2027 ni como plazo individual.",
+                color=MaterialTheme.colorScheme.onSurfaceVariant,
+                style=MaterialTheme.typography.bodySmall
+            )
+        }
+        if (generalDates.isEmpty()) {
+            item {
                 Card(
-                    modifier = Modifier.fillMaxWidth().widthIn(max=560.dp),
-                    shape=RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)
+                    shape=RoundedCornerShape(22.dp),
+                    modifier=Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier=Modifier.fillMaxWidth().padding(28.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally,
-                        verticalArrangement=Arrangement.spacedBy(14.dp)
+                        modifier=Modifier.fillMaxWidth().padding(26.dp),
+                        verticalArrangement=Arrangement.spacedBy(12.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally
                     ) {
-                        Surface(
-                            shape=RoundedCornerShape(18.dp),
-                            color=MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Icon(
-                                imageVector=Icons.Filled.EventBusy,
-                                contentDescription=null,
-                                tint=MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier=Modifier.padding(16.dp).size(36.dp)
-                            )
-                        }
-                        Text(
-                            "Sin fechas oficiales publicadas",
-                            style=MaterialTheme.typography.titleLarge,
-                            textAlign=TextAlign.Center
+                        Icon(
+                            Icons.Filled.EventBusy, contentDescription=null,
+                            modifier=Modifier.size(36.dp),
+                            tint=MaterialTheme.colorScheme.primary
                         )
+                        Text("Calendario institucional aún no publicado",
+                            style=MaterialTheme.typography.titleMedium,
+                            textAlign=TextAlign.Center)
                         Text(
-                            "El calendario de este programa todavía no tiene fechas cargadas en Supabase. " +
-                                "Cuando se publiquen fechas verificadas, aparecerán aquí.",
+                            "Los eventos de 2026 aparecerán aquí cuando la migración correspondiente esté aplicada en Supabase.",
                             style=MaterialTheme.typography.bodyMedium,
-                            color=MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign=TextAlign.Center
+                            textAlign=TextAlign.Center,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(
-                            onClick=onRefresh,
-                            enabled=!state.loading,
+                            onClick=onRefresh, enabled=!state.loading,
                             modifier=Modifier.heightIn(min=48.dp)
-                        ) { Text("Comprobar actualizaciones") }
+                        ) { Text("Actualizar calendario") }
                     }
                 }
             }
         } else {
-            LazyColumn(
-                modifier=Modifier.fillMaxSize(),
-                contentPadding=PaddingValues(bottom=24.dp),
-                verticalArrangement=Arrangement.spacedBy(14.dp)
-            ) {
-                items(entries,key={it.id}) { entry ->
-                    Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                            Text(entry.title,style=MaterialTheme.typography.titleMedium)
-                            Text(
-                                entry.startsOn + (entry.endsOn?.let { " — $it" } ?: ""),
-                                style=MaterialTheme.typography.bodyLarge,
-                                color=MaterialTheme.colorScheme.primary
-                            )
-                            entry.note?.let { Text(it,style=MaterialTheme.typography.bodyMedium) }
-                            Text(
-                                "Origen: " + entry.sourceDocument,
-                                style=MaterialTheme.typography.bodySmall,
-                                color=MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+            items(generalDates, key = { "general_${it.id}" }) { event ->
+                CalendarItemCard(
+                    title=event.title, start=event.startsOn, end=event.endsOn,
+                    note=event.note, source=event.sourceDocument
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun CalendarItemCard(
+    title:String, start:String, end:String?, note:String?, source:String
+) {
+    Card(
+        modifier=Modifier.fillMaxWidth(),
+        shape=RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(title,style=MaterialTheme.typography.titleMedium)
+            Text(
+                if (end.isNullOrBlank() || start == end) start else "$start — $end",
+                color=MaterialTheme.colorScheme.primary,
+                style=MaterialTheme.typography.titleSmall
+            )
+            if (!note.isNullOrBlank()) {
+                Text(note, style=MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                "Fuente: $source",
+                color=MaterialTheme.colorScheme.onSurfaceVariant,
+                style=MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
