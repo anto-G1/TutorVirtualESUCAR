@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TutorVirtualESUCARTheme {
-                TutorVirtualApp()
+                cl.duoc.tutorvirtual.cloud.ConnectedEsucarApp()
             }
         }
     }
