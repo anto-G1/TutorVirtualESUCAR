@@ -6,8 +6,6 @@ import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.MediaType.Companion.toMediaType
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -119,7 +117,7 @@ class EsucarRepository(context: Context) {
         val identity=validSession().uid
         require(identity==submission.studentId) { "No puedes subir un documento a otro estudiante." }
         val objectPath="$identity/${submission.id}/${UUID.randomUUID()}.$suffix"
-        val body=bytes.toRequestBody(mime.toMediaType())
+        val body=okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime),bytes)
         authorized { bearer -> api.uploadEvidence(publicKey,bearer,path=objectPath,data=body).close() }
         try {
             authorized { bearer ->
