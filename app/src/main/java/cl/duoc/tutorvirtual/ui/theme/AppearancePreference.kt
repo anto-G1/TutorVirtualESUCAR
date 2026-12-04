@@ -24,7 +24,7 @@ class AppearancePreference(context: Context) {
     )
         private set
 
-    fun setMode(next: AppearanceMode) {
+    fun chooseMode(next: AppearanceMode) {
         mode = next
         prefs.edit().putString("mode", next.name).apply()
     }
