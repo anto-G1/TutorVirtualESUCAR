@@ -1,4 +1,6 @@
 import java.util.Properties
+import java.util.Base64
+import groovy.json.JsonSlurper
 
 plugins {
     alias(libs.plugins.android.application)
@@ -14,6 +16,20 @@ fun configuration(name: String): String =
 fun kotlinString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+fun supabasePublicKey(): String {
+    val key = configuration("SUPABASE_PUBLISHABLE_KEY").trim()
+    if (key.isEmpty() || key.matches(Regex("sb_publishable_[A-Za-z0-9_-]+"))) return key
+
+    val parts = key.split('.')
+    val role = if (parts.size == 3 && parts.all { it.matches(Regex("[A-Za-z0-9_-]+")) }) {
+        runCatching {
+            val payload = Base64.getUrlDecoder().decode(parts[1]).decodeToString()
+            (JsonSlurper().parseText(payload) as? Map<*, *>)?.get("role")
+        }.getOrNull()
+    } else null
+    require(role == "anon") { "Configura SUPABASE_PUBLISHABLE_KEY con una clave publishable o anon." }
+    return key
+}
 
 android {
     namespace = "cl.duoc.tutorvirtual"
@@ -29,7 +45,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "SUPABASE_URL", kotlinString(configuration("SUPABASE_URL")))
-        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", kotlinString(configuration("SUPABASE_PUBLISHABLE_KEY")))
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", kotlinString(supabasePublicKey()))
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
