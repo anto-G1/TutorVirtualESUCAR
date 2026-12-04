@@ -394,3 +394,106 @@ private fun ProfilePage(profile:Profile,vm:EsucarViewModel,appearance:Appearance
         item { OutlinedButton(onClick=vm::signOut,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text("Cerrar sesión") } }
     }
 }
+
+/** La búsqueda muestra únicamente registros publicados en la API institucional. */
+@Composable
+private fun FaqRemotePage(state: EsucarUiState) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val results = remember(state.faq,query) {
+        state.faq.filter {
+            query.isBlank() || it.question.contains(query, ignoreCase=true) ||
+                it.answer.contains(query, ignoreCase=true) ||
+                it.chapter.contains(query, ignoreCase=true)
+        }
+    }
+    LazyColumn(
+        modifier=Modifier.fillMaxSize(),
+        contentPadding=PaddingValues(24.dp),
+        verticalArrangement=Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            IntroSection("Consulta académica", "Preguntas frecuentes",
+                "Respuestas publicadas en la base de datos con su documento de origen.")
+        }
+        item {
+            OutlinedTextField(
+                value=query,
+                onValueChange={query=it},
+                label={Text("Buscar entre las preguntas")},
+                singleLine=true,
+                modifier=Modifier.fillMaxWidth(),
+                shape=RoundedCornerShape(14.dp)
+            )
+        }
+        if (state.faq.isEmpty()) {
+            item {
+                DetailCard("Aún no hay contenido publicado",
+                    "Las respuestas oficiales se mostrarán aquí cuando la institución valide y cargue los documentos en Supabase.")
+            }
+        } else if (results.isEmpty()) {
+            item { DetailCard("Sin resultados", "Prueba otra palabra o frase de búsqueda.") }
+        }
+        items(results,key={it.id}) { entry ->
+            var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
+            Card(
+                modifier=Modifier.fillMaxWidth(),
+                onClick={expanded=!expanded},
+                shape=RoundedCornerShape(18.dp)
+            ) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Text(entry.chapter,style=MaterialTheme.typography.labelMedium,color=accentText())
+                    Text(entry.question,style=MaterialTheme.typography.titleMedium)
+                    if (expanded) {
+                        Text(entry.answer,style=MaterialTheme.typography.bodyMedium)
+                        HorizontalDivider()
+                        Text("Fuente: " + entry.sourceDocument +
+                            (entry.sourcePage?.let { " · pág. $it" } ?: ""),
+                            style=MaterialTheme.typography.bodySmall,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text("Toca para ver la respuesta",
+                            style=MaterialTheme.typography.bodySmall,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Fechas dinámicas por programa, sin inventar hitos ni calendarios. */
+@Composable
+private fun CalendarRemotePage(state: EsucarUiState) {
+    val programId=state.profile?.programId
+    val entries=state.calendar.filter { programId == null || it.programId == programId }
+    LazyColumn(
+        modifier=Modifier.fillMaxSize(),
+        contentPadding=PaddingValues(24.dp),
+        verticalArrangement=Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            IntroSection("Planificación","Calendario académico",
+                "Fechas publicadas para tu programa. Pueden cambiar según la institución.")
+        }
+        if(entries.isEmpty()) {
+            item { DetailCard("Sin fechas oficiales disponibles",
+                "El calendario de esta promoción todavía no está cargado o tu cuenta no tiene un programa asignado.") }
+        }
+        items(entries,key={it.id}) { entry ->
+            Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Text(entry.title,style=MaterialTheme.typography.titleMedium)
+                    Text(entry.startsOn +
+                        (entry.endsOn?.let { " — $it" } ?: ""),
+                        style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.primary)
+                    entry.note?.let {
+                        Text(it,style=MaterialTheme.typography.bodyMedium)
+                    }
+                    Text("Origen: " + entry.sourceDocument,
+                        style=MaterialTheme.typography.bodySmall,
+                        color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
