@@ -51,6 +51,16 @@ data class FaqEntry(
     @SerializedName("source_page") val sourcePage: Int?
 )
 
+data class InstitutionalEvent(
+    val id: Long,
+    val title: String,
+    @SerializedName("starts_on") val startsOn: String,
+    @SerializedName("ends_on") val endsOn: String,
+    @SerializedName("source_document") val sourceDocument: String,
+    val note: String,
+    @SerializedName("academic_year") val academicYear: Int
+)
+
 data class CalendarEntry(
     val id: Long,
     @SerializedName("program_id") val programId: Long,
@@ -114,6 +124,15 @@ interface EsucarApi {
         @Query("select") fields: String = "id,program_id,title,starts_on,ends_on,source_document,note",
         @Query("order") order: String = "starts_on.asc"
     ): List<CalendarEntry>
+
+
+    @GET("rest/v1/institutional_calendar_events")
+    suspend fun institutionalEvents(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("select") fields: String = "id,title,starts_on,ends_on,source_document,note,academic_year",
+        @Query("order") order: String = "starts_on.asc"
+    ): List<InstitutionalEvent>
 
     @POST("rest/v1/rpc/set_my_submission")
     suspend fun updateProgress(
