@@ -1,3 +1,14 @@
+import java.util.Properties
+
+val localSettings = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun configuration(name: String): String =
+    providers.gradleProperty(name).orNull ?: System.getenv(name) ?: localSettings.getProperty(name, "")
+fun kotlinString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -16,6 +27,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "SUPABASE_URL", kotlinString(configuration("SUPABASE_URL")))
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", kotlinString(configuration("SUPABASE_PUBLISHABLE_KEY")))
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
@@ -40,6 +53,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
