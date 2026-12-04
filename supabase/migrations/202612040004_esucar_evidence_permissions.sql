@@ -63,6 +63,33 @@ create policy esucar_delete_own on storage.objects
     )
   );
 
+-- Una entrega enviada no puede volver a editarse mientras la revisa el docente.
+-- Si el docente deja observaciones, OBSERVED habilita una nueva versión.
+create or replace function public.set_my_submission(p_milestone_id bigint,p_status text)
+returns public.submissions language plpgsql security definer set search_path = '' as $
+declare v_uid uuid := auth.uid(); v_row public.submissions;
+begin
+  if v_uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
+  if p_status is null or p_status not in ('NOT_STARTED','IN_PROGRESS','SUBMITTED') then
+    raise exception 'Teacher-only status' using errcode='42501';
+  end if;
+  if not exists (
+    select 1 from public.profiles p
+    join public.milestones m on m.program_id=p.program_id
+    where p.id=v_uid and p.role='STUDENT' and m.id=p_milestone_id
+  ) then raise exception 'Milestone forbidden' using errcode='42501'; end if;
+  insert into public.submissions(student_id,milestone_id,status)
+  values (v_uid,p_milestone_id,p_status)
+  on conflict(student_id,milestone_id) do update
+    set status=excluded.status,updated_at=now()
+    where public.submissions.status not in ('APPROVED','SUBMITTED')
+  returning * into v_row;
+  if v_row.id is null then
+    raise exception 'Submitted or approved submission cannot be edited' using errcode='42501';
+  end if;
+  return v_row;
+end; $;
+
 -- La política esucar_read_assigned existente sigue controlando la
 -- lectura para estudiantes propietarios y docentes asignados.
 commit;
