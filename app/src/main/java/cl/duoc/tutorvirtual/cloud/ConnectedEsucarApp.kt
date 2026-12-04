@@ -239,8 +239,23 @@ private fun AcademicHeader(teacher:Boolean, loading:Boolean, onRefresh:()->Unit)
 
 @Composable
 private fun MessageBanner(message:String,isError:Boolean) {
-    Surface(color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer) {
-        Text(message, Modifier.fillMaxWidth().padding(14.dp), style = MaterialTheme.typography.bodySmall)
+    val dark=LocalEsucarIsDark.current
+    val background=when {
+        isError -> MaterialTheme.colorScheme.errorContainer
+        dark -> EsucarColors.SuccessBgDark
+        else -> EsucarColors.SuccessBgLight
+    }
+    val foreground=when {
+        isError -> MaterialTheme.colorScheme.onErrorContainer
+        dark -> EsucarColors.SuccessTextDark
+        else -> EsucarColors.SuccessTextLight
+    }
+    Surface(color=background) {
+        Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(if(isError) "!" else "✓",color=foreground,fontWeight=FontWeight.Bold)
+            Text(message,style=MaterialTheme.typography.bodySmall,color=foreground)
+        }
     }
 }
 
@@ -408,7 +423,7 @@ private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarV
                 }
             }
         }
-        if(current?.status=="APPROVED") item { DetailCard("Hito aprobado","Solo un profesor guía puede modificar una aprobación.") }
+        if(current?.status=="APPROVED") item { DetailCard("Hito aprobado","La entrega quedó cerrada y no admite cambios. Si requiere una rectificación, solicita el procedimiento académico correspondiente.") }
         else if(current?.status=="SUBMITTED") item { DetailCard("Entrega en revisión","El docente guía revisará tu avance. Podrás adjuntar una nueva versión cuando registre observaciones.") }
         else {
             item { Text("Actualizar avance",style=MaterialTheme.typography.titleMedium) }
@@ -430,7 +445,7 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
             val student=state.students.firstOrNull { it.id==submission.studentId }
             Card(shape=RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text(student?.displayName ?: "Estudiante asignado",style=MaterialTheme.typography.titleMedium)
+                    Text(student?.displayName?.takeUnless { it.isBlank() || it.equals("Usuario",ignoreCase=true) } ?: "Estudiante asignado",style=MaterialTheme.typography.titleMedium)
                     Text(
                         state.milestones.firstOrNull { it.id == submission.milestoneId }?.title ?: "Hito ${submission.milestoneId}",
                         style=MaterialTheme.typography.bodyMedium
