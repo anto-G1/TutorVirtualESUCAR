@@ -82,8 +82,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            TutorVirtualESUCARTheme {
-                cl.duoc.tutorvirtual.cloud.ConnectedEsucarApp()
+            val appearance = cl.duoc.tutorvirtual.ui.theme.rememberAppearancePreference()
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val useDark = when (appearance.mode) {
+                cl.duoc.tutorvirtual.ui.theme.AppearanceMode.SYSTEM -> systemDark
+                cl.duoc.tutorvirtual.ui.theme.AppearanceMode.LIGHT -> false
+                cl.duoc.tutorvirtual.ui.theme.AppearanceMode.DARK -> true
+            }
+            TutorVirtualESUCARTheme(darkTheme = useDark) {
+                cl.duoc.tutorvirtual.cloud.ConnectedEsucarApp(
+                    appearance = appearance
+                )
             }
         }
     }
