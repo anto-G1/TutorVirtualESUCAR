@@ -114,7 +114,9 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
     /** Propaga el archivo privado a un visor Android autorizado mediante FileProvider. */
     fun openFile(context:Context,file:SubmissionFile,onReady:(Uri,String)->Unit)=execute {
         val contentUri=repo.downloadFile(context.applicationContext,file)
-        onReady(contentUri,file.mimeType)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            onReady(contentUri,file.mimeType)
+        }
         mutable.update { it.copy(notice="Archivo descargado de forma privada.") }
     }
 
