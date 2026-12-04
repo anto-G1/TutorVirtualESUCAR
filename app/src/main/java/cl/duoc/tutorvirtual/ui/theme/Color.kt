@@ -1,21 +1,18 @@
-
 package cl.duoc.tutorvirtual.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Identidad visual ESUCAR
-val VerdeInstitucional = Color(0xFF017328)
-val VerdeOscuro = Color(0xFF1B4332)
-val VerdeSalvia = Color(0xFFA3B18A)
-val VerdeSuave = Color(0xFFE2EDDF)
-val VerdeMuyClaro = Color(0xFFF1F5F1)
-
+// Paleta editorial ESUCAR: tinta, marfil y cobre mate.
+val VerdeInstitucional = Color(0xFF34435C)
+val VerdeOscuro = Color(0xFF273449)
+val VerdeSalvia = Color(0xFFC8C2B8)
+val VerdeSuave = Color(0xFFEDE7DF)
+val VerdeMuyClaro = Color(0xFFF8F6F2)
 val Blanco = Color(0xFFFFFFFF)
-val NegroVerdoso = Color(0xFF212721)
-val TextoSecundario = Color(0xFF43564B)
-val BordeVerde = Color(0xFF899E8C)
-
-// Tema oscuro
-val FondoOscuro = Color(0xFF101C16)
-val SuperficieOscura = Color(0xFF1A2C22)
-val VerdeClaro = Color(0xFFB8D8B6)
+val NegroVerdoso = Color(0xFF27313D)
+val TextoSecundario = Color(0xFF58616D)
+val BordeVerde = Color(0xFFB9B4AC)
+val FondoOscuro = Color(0xFF151B26)
+val SuperficieOscura = Color(0xFF222B3B)
+val VerdeClaro = Color(0xFFDAC9BA)
+val CobreMate = Color(0xFF956C55)
