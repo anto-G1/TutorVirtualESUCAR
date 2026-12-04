@@ -53,13 +53,11 @@ android {
 
     buildTypes {
         release {
+            // Release crash observado en Lenovo: IllegalAccessError en
+            // kotlin.sequences tras optimización R8. Desactivar hasta
+            // aislar el problema y verificar un APK firmado en dispositivo.
             optimization {
-                enable = true
-                packageScope = setOf(
-                    "androidx.**",
-                    "kotlin.**",
-                    "kotlinx.**"
-                )
+                enable = false
             }
         }
     }
