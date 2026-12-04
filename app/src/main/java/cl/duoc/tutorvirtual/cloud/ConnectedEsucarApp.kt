@@ -250,35 +250,95 @@ private fun IntroSection(kicker: String,title: String,subtitle: String) {
 
 @Composable
 private fun HomePage(state:EsucarUiState, teacher:Boolean, onOpenWork:()->Unit) {
-    val approved = state.submissions.count { it.status=="APPROVED" }
+    val approved = state.submissions.count { it.status == "APPROVED" }
+    val pending = state.submissions.count { it.status == "SUBMITTED" || it.status == "OBSERVED" }
+    val inProgress = state.submissions.count { it.status == "IN_PROGRESS" }
+    val displayName = state.profile?.displayName?.trim().orEmpty()
+    val name = displayName.takeUnless { it.isBlank() || it.equals("usuario",ignoreCase=true) }
+        ?: if (teacher) "Profesor guía" else "Estudiante"
     LazyColumn(
-        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item { IntroSection("Tu espacio académico","Hola, " + (state.profile?.displayName ?: "usuario"),
-            if (teacher) "Revisa los avances de tus estudiantes asignados." else "Organiza y continúa tu Trabajo de Título.") }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(if (teacher) "ENTREGAS VISIBLES" else "TU PROGRESO", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
+            IntroSection("Tu espacio académico", "Hola, $name",
+                if (teacher) "Revisa los avances y evaluaciones de tus estudiantes."
+                else "Organiza tus etapas y prepara tu trabajo de título.")
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(if (teacher) "SEGUIMIENTO DOCENTE" else "TU PROGRESO ACADÉMICO",
+                        color=MaterialTheme.colorScheme.onPrimary,
+                        style=MaterialTheme.typography.labelLarge)
                     Text(
-                        if (teacher) "${state.submissions.size} entregables asignados"
-                        else "$approved / ${state.milestones.size} hitos aprobados",
-                        style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary
+                        if (teacher) "${state.submissions.size} entregables de estudiantes asignados"
+                        else "$approved de ${state.milestones.size} hitos aprobados",
+                        color=MaterialTheme.colorScheme.onPrimary,
+                        style=MaterialTheme.typography.headlineSmall
                     )
-                    Text("Información recibida desde PostgreSQL con permisos por usuario.", color = MaterialTheme.colorScheme.onPrimary)
-                    FilledTonalButton(onClick = onOpenWork) {
-                        Text(if (teacher) "Ver entregables" else "Consultar mis hitos")
+                    if (!teacher && state.milestones.isNotEmpty()) {
+                        LinearProgressIndicator(
+                            progress = { approved.toFloat() / state.milestones.size.toFloat() },
+                            modifier=Modifier.fillMaxWidth().height(8.dp),
+                            color=MaterialTheme.colorScheme.secondary,
+                            trackColor=MaterialTheme.colorScheme.onPrimary.copy(alpha=0.25f)
+                        )
+                    }
+                    Text(
+                        if (teacher) "Consulta únicamente las entregas de estudiantes asignados."
+                        else "Tus avances se conservan en tu cuenta para continuar en otro dispositivo.",
+                        style=MaterialTheme.typography.bodyMedium,
+                        color=MaterialTheme.colorScheme.onPrimary
+                    )
+                    FilledTonalButton(onClick=onOpenWork,modifier=Modifier.heightIn(min=48.dp)) {
+                        Text(if(teacher) "Revisar entregables" else "Continuar con mis hitos")
                     }
                 }
             }
         }
         item {
-            DetailCard("Sesión autorizada", "Rol validado por el servidor: " +
-                if (teacher) "profesor guía." else "estudiante.")
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val wide = maxWidth >= 580.dp
+                if (wide) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            DetailCard(if (teacher) "Entregas por revisar" else "Hitos en desarrollo",
+                                if (teacher) "$pending entregas enviadas u observadas"
+                                else "$inProgress hitos activos")
+                        }
+                        Box(Modifier.weight(1f)) {
+                            DetailCard(if (teacher) "Evaluaciones realizadas" else "Hitos aprobados",
+                                "$approved confirmados")
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        DetailCard(if (teacher) "Entregas por revisar" else "Hitos en desarrollo",
+                            if (teacher) "$pending entregas enviadas u observadas" else "$inProgress hitos activos")
+                        DetailCard(if (teacher) "Evaluaciones realizadas" else "Hitos aprobados",
+                            "$approved confirmados")
+                    }
+                }
+            }
+        }
+        item {
+            DetailCard("Apoyo metodológico",
+                "${state.faq.size} preguntas y respuestas disponibles en la sección FAQ, con su documento de origen.")
+        }
+        item {
+            DetailCard("Planificación institucional",
+                if (state.institutionalEvents.isNotEmpty())
+                    "${state.institutionalEvents.size} actividades generales de 2026 disponibles en Calendario."
+                else "Consulta el calendario académico para conocer las actividades publicadas.")
         }
         if (state.profile?.programId == null && !teacher) {
-            item { DetailCard("Programa no asignado","Solicita a la persona administradora la asociación de tu cuenta a un programa académico.") }
+            item { DetailCard("Programa no asignado",
+                "Pide al administrador académico que asocie esta cuenta a tu programa.") }
         }
     }
 }
