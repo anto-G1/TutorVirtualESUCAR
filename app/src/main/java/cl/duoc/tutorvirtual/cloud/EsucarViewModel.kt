@@ -1,6 +1,8 @@
 package cl.duoc.tutorvirtual.cloud
 
 import androidx.lifecycle.ViewModel
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,8 @@ data class EsucarUiState(
     val milestones: List<Milestone> = emptyList(),
     val programs: List<AcademicProgram> = emptyList(),
     val submissions: List<Submission> = emptyList(),
+    val files: List<SubmissionFile> = emptyList(),
+    val reviews: List<ReviewEntry> = emptyList(),
     val students: List<Profile> = emptyList(),
     val faq: List<FaqEntry> = emptyList(),
     val calendar: List<CalendarEntry> = emptyList(),
@@ -64,6 +68,8 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         val milestones=repo.milestones()
         val programs=repo.academicPrograms()
         val submissions=repo.submissions()
+        val files=repo.files()
+        val reviews=repo.reviews()
         val faq=repo.faq()
         val calendar=repo.calendar()
         // El calendario institucional se publica con una migración independiente.
@@ -77,6 +83,7 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
             repo.visibleProfiles().filter { it.role=="STUDENT" } else emptyList()
         mutable.update { it.copy(
             milestones=milestones,programs=programs,submissions=submissions,students=students,
+            files=files,reviews=reviews,
             faq=faq,calendar=calendar,institutionalEvents=institutional
         ) }
     }
@@ -97,6 +104,20 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         refreshLists()
         mutable.update { it.copy(notice="Revisión registrada.") }
     }
+
+    fun uploadFile(context:Context,submission:Submission,uri:Uri)=execute {
+        repo.uploadFile(context.applicationContext,submission,uri)
+        refreshLists()
+        mutable.update { it.copy(notice="Documento guardado en el servidor.") }
+    }
+
+    /** Propaga el archivo privado a un visor Android autorizado mediante FileProvider. */
+    fun openFile(context:Context,file:SubmissionFile,onReady:(Uri,String)->Unit)=execute {
+        val contentUri=repo.downloadFile(context.applicationContext,file)
+        onReady(contentUri,file.mimeType)
+        mutable.update { it.copy(notice="Archivo descargado de forma privada.") }
+    }
+
 
     fun signOut() {
         repo.clearSession()
