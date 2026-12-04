@@ -47,6 +47,26 @@ Guardar en el acta:
 
 **Nunca incorporar** `.jks`, contraseñas, tokens o secretos en evidencias, commits o Releases.
 
+### Acta de verificación del APK firmado (4 de diciembre de 2026)
+
+Verificación reportada mediante salida real de `tools/Verify-EsucarRelease.ps1` en el equipo Windows del proyecto. Corresponde al APK Release que el equipo instaló y sometió a siete comprobaciones funcionales en la Lenovo. **No se ha subido el APK a GitHub ni se ha comprobado una copia independiente**.
+
+| Propiedad | Valor verificado por el equipo |
+| --- | --- |
+| Archivo | `app-release.apk` |
+| Tamaño | `13.892.444` bytes |
+| SHA-256 APK | `A3756759DE38CE6EB4894A00BA32CE681EB0A8741E25FEEEFD9F4F32959AE72B` |
+| Application ID | `cl.duoc.tutorvirtual` |
+| Versión | `1.0`, `versionCode 1` |
+| Esquema firma | APK Signature Scheme v2: `true` |
+| Firmantes | `1` |
+| Resultado `apksigner` | `Verifies`; verificador reportó apto para pruebas de instalación |
+| Código funcional de referencia | `43dcd1d` (ícono y corrección de Release, antes de los commits de documentación) |
+
+**Control de integridad:** al copiar el APK a la carpeta de entrega, comparar su SHA-256 con el valor anterior. Si difiere, no identificarlo como este mismo candidato sin repetir la instalación y las pruebas. Conservar keystore y contraseñas fuera del repositorio.
+
+**CI:** ejecución del commit `ee2c5ab` terminada correctamente en [GitHub Actions](https://github.com/anto-G1/TutorVirtualESUCAR/actions/runs/47281110675); comprobó pruebas unitarias y compilaciones Debug/Release, pero no firmó el APK.
+
 ## 3. Pasos de aprobación que siguen pendientes
 
 1. Revisar el PR #9 mediante GitHub, verificar que no contiene credenciales o identificadores de usuarios reales y obtener aprobación del equipo.
