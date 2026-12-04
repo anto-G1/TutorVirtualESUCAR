@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import cl.duoc.tutorvirtual.ui.theme.AppearanceMode
+import cl.duoc.tutorvirtual.ui.theme.EsucarColors
+import cl.duoc.tutorvirtual.ui.theme.LocalEsucarIsDark
 import cl.duoc.tutorvirtual.ui.theme.AppearancePreference
 import cl.duoc.tutorvirtual.ui.components.StatusBadge
 import cl.duoc.tutorvirtual.ui.components.statusKind
@@ -26,13 +28,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
+private fun accentText() = if (LocalEsucarIsDark.current) EsucarColors.DarkAccent else EsucarColors.LightAccentText
+
+@Composable
 fun ConnectedEsucarApp(appearance: AppearancePreference) {
     if (!BuildSettings.configured) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
                 Card(shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("ESUCAR", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                        Text("ESUCAR", style = MaterialTheme.typography.labelLarge, color = accentText())
                         Text("Conexión pendiente", style = MaterialTheme.typography.headlineMedium)
                         Text("Para usar la plataforma se debe configurar SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY en local.properties. Esta versión no inicia sesiones ficticias.")
                     }
@@ -62,7 +67,7 @@ private fun LoginPage(loading: Boolean, error: String?, onLogin: (String,String)
     ) {
         Card(modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp), shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("TUTOR VIRTUAL  /  ESUCAR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text("TUTOR VIRTUAL  /  ESUCAR", style = MaterialTheme.typography.labelMedium, color = accentText())
                 Text("Tu trabajo, en orden.", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text("Accede con la cuenta asignada por tu institución. Tu rol se valida con la base de datos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
@@ -155,7 +160,7 @@ private fun MessageBanner(message:String,isError:Boolean) {
 @Composable
 private fun IntroSection(kicker: String,title: String,subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(kicker.uppercase(), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
+        Text(kicker.uppercase(), color = accentText(), style = MaterialTheme.typography.labelMedium)
         Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -215,7 +220,7 @@ private fun MilestonesPage(state:EsucarUiState,onOpen:(Milestone)->Unit) {
             val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
             Card(modifier=Modifier.fillMaxWidth().clickable { onOpen(milestone) },shape=RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("ETAPA ${milestone.position}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
+                    Text("ETAPA ${milestone.position}",style=MaterialTheme.typography.labelSmall,color=accentText())
                     Text(milestone.title,style=MaterialTheme.typography.titleLarge)
                     Text(milestone.description,maxLines=3,overflow=TextOverflow.Ellipsis)
                     StatusBadge(statusKind(current?.status))
