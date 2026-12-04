@@ -62,6 +62,8 @@ class EsucarRepository(context: Context) {
     suspend fun milestones(): List<Milestone> = authorized { api.milestones(publicKey,it) }
     suspend fun submissions(): List<Submission> = authorized { api.submissions(publicKey,it) }
     suspend fun visibleProfiles(): List<Profile> = authorized { api.profiles(publicKey,it) }
+    suspend fun faq(): List<FaqEntry> = authorized { api.faq(publicKey,it) }
+    suspend fun calendar(): List<CalendarEntry> = authorized { api.calendar(publicKey,it) }
     suspend fun saveProgress(id: Long,status: String): Submission {
         require(status in setOf("NOT_STARTED","IN_PROGRESS","SUBMITTED")) { "Solo el profesor guía puede aprobar." }
         return authorized { api.updateProgress(publicKey,it,data=ProgressPayload(id,status)) }
