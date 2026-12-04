@@ -70,10 +70,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
     implementation(
-        "androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0"
+        "androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4"
     )
     implementation(
-        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0"
+        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4"
     )
     implementation(
         "androidx.datastore:datastore-preferences:1.1.7"
