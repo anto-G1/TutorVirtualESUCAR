@@ -64,11 +64,18 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         val submissions=repo.submissions()
         val faq=repo.faq()
         val calendar=repo.calendar()
+        // El calendario institucional se publica con una migración independiente.
+        // Si la tabla aún no existe, la app conserva login, hitos y revisiones.
+        val institutional=try {
+            repo.institutionalEvents()
+        } catch (e:HttpException) {
+            if (e.code()==404) emptyList() else throw e
+        }
         val students=if(mutable.value.profile?.role=="TEACHER")
             repo.visibleProfiles().filter { it.role=="STUDENT" } else emptyList()
         mutable.update { it.copy(
             milestones=milestones,submissions=submissions,students=students,
-            faq=faq,calendar=calendar
+            faq=faq,calendar=calendar,institutionalEvents=institutional
         ) }
     }
 
