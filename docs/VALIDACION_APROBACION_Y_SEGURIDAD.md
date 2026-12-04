@@ -63,3 +63,35 @@ El editor SQL administrativo **no sirve como sustituto** de estos ensayos: norma
 ## 6. Estado y pendientes
 
 La migración y la UI del profesor están implementadas en la rama. Los resultados de permisos y aprobación no se considerarán verificados hasta completar estas pruebas contra tu instancia de Supabase. La integridad Storage/PostgREST aún depende de dos operaciones separadas y no se ha implementado limpieza automática de descargas temporales.
+
+## 7. Suite HTTP automatizada
+
+Usar un proyecto **desechable y exclusivo de ensayo**, con las migraciones de la rama aplicadas en orden. Crear cuatro cuentas sintéticas verificadas y asignar un programa con hitos al estudiante A. Configurar los roles `STUDENT` para A y B y `TEACHER` para ambos docentes. Asignar a A solo al docente que actuará como control autorizado. Reservar un hito sin entrega previa para A.
+
+Configurar en el entorno del proceso `ESUCAR_TEST_URL` (URL `https://<proyecto>.supabase.co`) y `ESUCAR_TEST_PUBLIC_KEY` (clave `sb_publishable_`). Inyectar desde el gestor de secretos las variables `ESUCAR_TEST_<ALIAS>_EMAIL` y `ESUCAR_TEST_<ALIAS>_PASSWORD` para cada alias:
+
+- `STUDENT_A`
+- `STUDENT_B`
+- `TEACHER_ASSIGNED`
+- `TEACHER_UNASSIGNED`
+
+Ejecutar desde la raíz del repositorio con PowerShell 7, sustituyendo el ID por el del hito reservado:
+
+```powershell
+pwsh -NoProfile -File ./supabase/tests/Test-SupabaseSecurity.ps1 -MilestoneId 1 -DisposableTestProject
+```
+
+La suite inicia las cuatro sesiones por separado y confirma roles y asignaciones antes de escribir. Crea una entrega y un PNG sintético mediante las mismas rutas HTTP que utiliza la app. Comprueba las lecturas autorizadas, la escritura cruzada denegada y la ausencia de filas o bytes para sesiones ajenas. Luego prueba la aprobación indebida, el flujo de observación y reenvío con el docente asignado, y el bloqueo de cambios tras la aprobación. Verifica que el estado, el historial y el archivo original se conserven. El PNG representa el control de Storage. La apertura de PDF en tablet se verifica con el recorrido de la sección 3.
+
+El código de salida es `0` si pasan todas las comprobaciones y `1` si falla una precondición o un caso. La salida registra los casos evaluados hasta el primer fallo y omite los cuerpos HTTP. Conservar la entrega sintética como evidencia en el proyecto de ensayo. Para repetir, elegir otro hito sin entrega previa o recrear las cuentas y datos desechables.
+
+## 8. Evidencia local del 4 de diciembre de 2026
+
+| Comprobación | Resultado |
+| --- | --- |
+| `git fetch` y sincronización por fast-forward | Correctos tras habilitar escritura en `.git`. La rama avanzó de `de5620a` a `6d71a30` con el árbol limpio. |
+| `./gradlew.bat :app:testDebugUnitTest :app:assembleDebug --rerun-tasks` | Correcto. Cuatro pruebas, cero fallos, errores u omisiones. APK de depuración generado. El primer intento se detuvo por permisos de escritura en la caché de Gradle. Persisten advertencias de compilación y empaquetado. |
+| Clave privilegiada en la configuración Android | Gradle rechazó un JWT sintético con rol privilegiado antes de generar `BuildConfig` y omitió su valor en la salida. |
+| Sintaxis y precondiciones de la suite HTTP | Sintaxis válida. La ejecución terminó con código `1` sin configuración de ensayo. |
+| Auth, RLS, Storage y aprobación contra Supabase | Pendientes. El entorno no suministró un proyecto de ensayo confirmado ni las cuatro credenciales. Las pruebas unitarias de Android no acreditan estos permisos. |
+| Regresión en tablet | Pendiente para login, hitos, PDF, revisiones, calendario, FAQ y temas claro y oscuro. |
