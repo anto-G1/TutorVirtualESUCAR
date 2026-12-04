@@ -13,6 +13,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import cl.duoc.tutorvirtual.ui.theme.AppearanceMode
+import cl.duoc.tutorvirtual.ui.theme.AppearancePreference
+import cl.duoc.tutorvirtual.ui.components.StatusBadge
+import cl.duoc.tutorvirtual.ui.components.statusKind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -21,18 +25,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-private val Ink = Color(0xFF283348)
-private val Copper = Color(0xFF9D6958)
-private val Cream = Color(0xFFF8F6F2)
-
 @Composable
-fun ConnectedEsucarApp() {
+fun ConnectedEsucarApp(appearance: AppearancePreference) {
     if (!BuildSettings.configured) {
-        Surface(color = Cream, modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
                 Card(shape = RoundedCornerShape(24.dp)) {
                     Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("ESUCAR", style = MaterialTheme.typography.labelLarge, color = Copper)
+                        Text("ESUCAR", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                         Text("Conexión pendiente", style = MaterialTheme.typography.headlineMedium)
                         Text("Para usar la plataforma se debe configurar SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY en local.properties. Esta versión no inicia sesiones ficticias.")
                     }
@@ -48,7 +48,7 @@ fun ConnectedEsucarApp() {
     if (state.profile == null) {
         LoginPage(state.loading, state.error, vm::login)
     } else {
-        AcademicShell(state, vm)
+        AcademicShell(state, vm, appearance)
     }
 }
 
@@ -57,13 +57,13 @@ private fun LoginPage(loading: Boolean, error: String?, onLogin: (String,String)
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Box(
-        modifier = Modifier.fillMaxSize().background(Cream).padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
         Card(modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp), shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("TUTOR VIRTUAL  /  ESUCAR", style = MaterialTheme.typography.labelMedium, color = Copper)
-                Text("Tu trabajo, en orden.", style = MaterialTheme.typography.headlineMedium, color = Ink)
+                Text("TUTOR VIRTUAL  /  ESUCAR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text("Tu trabajo, en orden.", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text("Accede con la cuenta asignada por tu institución. Tu rol se valida con la base de datos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = email, onValueChange = { email = it.trim() },
@@ -92,7 +92,7 @@ private fun LoginPage(loading: Boolean, error: String?, onLogin: (String,String)
 }
 
 @Composable
-private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel) {
+private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance: AppearancePreference) {
     val profile = state.profile ?: return
     val teacher = profile.role == "TEACHER"
     var selected by rememberSaveable { mutableStateOf(0) }
@@ -108,10 +108,10 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("ESUCAR", fontWeight = FontWeight.Bold, color = Ink)
+                        Text("ESUCAR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(if (teacher) "Portal del profesor guía" else "Portal del estudiante", style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = vm::refresh, enabled = !state.loading) { Text("Actualizar") }
+                    TextButton(onClick = vm::refresh, enabled = !state.loading, modifier = Modifier.heightIn(min = 48.dp)) { Text("Actualizar") }
                 }
             }
         },
@@ -121,7 +121,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel) {
                     NavigationBarItem(
                         selected = selected == index,
                         onClick = { selected = index; milestoneId = -1L },
-                        icon = { Text(listOf("◈","▤","◉")[index]) },
+                        icon = { Text(listOf("⌂","☷","◉")[index], style = MaterialTheme.typography.titleLarge) },
                         label = { Text(tab) }
                     )
                 }
@@ -139,7 +139,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel) {
                     if (current == null) MilestonesPage(state) { milestoneId = it.id }
                     else StudentDetailPage(current, state, vm, onBack = { milestoneId = -1L })
                 }
-                else -> ProfilePage(profile, vm)
+                else -> ProfilePage(profile, vm, appearance)
             }
         }
     }
@@ -155,7 +155,7 @@ private fun MessageBanner(message:String,isError:Boolean) {
 @Composable
 private fun IntroSection(kicker: String,title: String,subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(kicker.uppercase(), color = Copper, style = MaterialTheme.typography.labelMedium)
+        Text(kicker.uppercase(), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
         Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -171,15 +171,15 @@ private fun HomePage(state:EsucarUiState, teacher:Boolean, onOpenWork:()->Unit) 
         item { IntroSection("Tu espacio académico","Hola, " + (state.profile?.displayName ?: "usuario"),
             if (teacher) "Revisa los avances de tus estudiantes asignados." else "Organiza y continúa tu Trabajo de Título.") }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Ink), shape = RoundedCornerShape(22.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(if (teacher) "ENTREGAS VISIBLES" else "TU PROGRESO", color = Color(0xFFE7B5A0), style = MaterialTheme.typography.labelLarge)
+                    Text(if (teacher) "ENTREGAS VISIBLES" else "TU PROGRESO", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
                     Text(
                         if (teacher) "${state.submissions.size} entregables asignados"
                         else "$approved / ${state.milestones.size} hitos aprobados",
-                        style = MaterialTheme.typography.headlineSmall, color = Color.White
+                        style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimary
                     )
-                    Text("Información recibida desde PostgreSQL con permisos por usuario.", color = Color(0xFFE5E8EE))
+                    Text("Información recibida desde PostgreSQL con permisos por usuario.", color = MaterialTheme.colorScheme.onPrimary)
                     FilledTonalButton(onClick = onOpenWork) {
                         Text(if (teacher) "Ver entregables" else "Consultar mis hitos")
                     }
@@ -215,10 +215,10 @@ private fun MilestonesPage(state:EsucarUiState,onOpen:(Milestone)->Unit) {
             val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
             Card(modifier=Modifier.fillMaxWidth().clickable { onOpen(milestone) },shape=RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("ETAPA ${milestone.position}",style=MaterialTheme.typography.labelSmall,color=Copper)
+                    Text("ETAPA ${milestone.position}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
                     Text(milestone.title,style=MaterialTheme.typography.titleLarge)
                     Text(milestone.description,maxLines=3,overflow=TextOverflow.Ellipsis)
-                    Text(current?.status?.let(::statusLabel) ?: "Por iniciar",color=MaterialTheme.colorScheme.primary)
+                    StatusBadge(statusKind(current?.status))
                 }
             }
         }
@@ -234,9 +234,9 @@ private fun statusLabel(status:String):String = when(status) {
 private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarViewModel,onBack:()->Unit) {
     val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        item { TextButton(onClick=onBack) { Text("← Volver a hitos") } }
+        item { TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)) { Text("← Volver a hitos") } }
         item { IntroSection("ETAPA ${milestone.position}",milestone.title,milestone.description) }
-        item { DetailCard("Estado actual",current?.status?.let(::statusLabel) ?: "Por iniciar") }
+        item { Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Text("Estado actual",style=MaterialTheme.typography.titleMedium); StatusBadge(statusKind(current?.status)) } } }
         if(current?.status=="APPROVED") item { DetailCard("Hito aprobado","Solo un profesor guía puede modificar una aprobación.") }
         else {
             item { Text("Actualizar avance",style=MaterialTheme.typography.titleMedium) }
@@ -259,7 +259,7 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
             Card(shape=RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(student?.displayName ?: "Estudiante asignado",style=MaterialTheme.typography.titleMedium)
-                    Text("Hito ${submission.milestoneId} · ${statusLabel(submission.status)}")
+                    Text("Hito ${submission.milestoneId}"); StatusBadge(statusKind(submission.status))
                     if(submission.status in setOf("SUBMITTED","OBSERVED")) {
                         OutlinedTextField(
                             value=comments[submission.id].orEmpty(),
@@ -285,12 +285,31 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
 }
 
 @Composable
-private fun ProfilePage(profile:Profile,vm:EsucarViewModel) {
+private fun ProfilePage(profile:Profile,vm:EsucarViewModel,appearance:AppearancePreference) {
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { IntroSection("Cuenta académica","Mi perfil","Tu rol se determina mediante autorización del servidor.") }
         item { DetailCard("Nombre",profile.displayName) }
         item { DetailCard("Rol",if(profile.role=="TEACHER") "Profesor guía" else "Estudiante") }
         item { DetailCard("Programa",profile.programId?.toString() ?: "Por asignar") }
-        item { OutlinedButton(onClick=vm::signOut,modifier=Modifier.fillMaxWidth()) { Text("Cerrar sesión") } }
+        item { Text("Apariencia",style=MaterialTheme.typography.titleMedium) }
+        item { Text("Elige la visualización más cómoda para estudiar. Automático sigue la configuración de tu teléfono.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                AppearanceMode.entries.forEach { mode ->
+                    Surface(
+                        onClick = { appearance.setMode(mode) },
+                        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
+                        shape=RoundedCornerShape(14.dp),
+                        color=if (appearance.mode==mode) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                            Text(mode.label,style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurface)
+                            if (appearance.mode==mode) Text("✓ Seleccionado",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+            }
+        }
+        item { OutlinedButton(onClick=vm::signOut,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text("Cerrar sesión") } }
     }
 }
