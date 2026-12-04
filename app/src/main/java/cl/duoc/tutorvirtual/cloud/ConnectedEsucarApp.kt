@@ -440,7 +440,14 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
                     EvidenceList(state.files.filter { it.submissionId==submission.id },vm)
                     Text("Historial de revisiones",style=MaterialTheme.typography.titleSmall)
                     ReviewHistory(state.reviews.filter { it.submissionId==submission.id })
-                    if(submission.status in setOf("SUBMITTED","OBSERVED")) {
+                    if(submission.status=="OBSERVED") {
+                        Text(
+                            "En espera de una versión corregida del estudiante.",
+                            style=MaterialTheme.typography.bodySmall,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if(submission.status=="SUBMITTED") {
                         OutlinedTextField(
                             value=comments[submission.id].orEmpty(),
                             onValueChange={comments=comments+(submission.id to it.take(2000))},
