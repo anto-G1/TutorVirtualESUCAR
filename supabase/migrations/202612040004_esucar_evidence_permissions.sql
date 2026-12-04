@@ -66,7 +66,7 @@ create policy esucar_delete_own on storage.objects
 -- Una entrega enviada no puede volver a editarse mientras la revisa el docente.
 -- Si el docente deja observaciones, OBSERVED habilita una nueva versión.
 create or replace function public.set_my_submission(p_milestone_id bigint,p_status text)
-returns public.submissions language plpgsql security definer set search_path = '' as $
+returns public.submissions language plpgsql security definer set search_path = '' as $esucar_body$
 declare v_uid uuid := auth.uid(); v_row public.submissions;
 begin
   if v_uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -88,7 +88,7 @@ begin
     raise exception 'Submitted or approved submission cannot be edited' using errcode='42501';
   end if;
   return v_row;
-end; $;
+end; $esucar_body$;
 
 -- La política esucar_read_assigned existente sigue controlando la
 -- lectura para estudiantes propietarios y docentes asignados.
