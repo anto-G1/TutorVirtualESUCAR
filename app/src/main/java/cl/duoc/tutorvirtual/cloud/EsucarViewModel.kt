@@ -16,6 +16,8 @@ data class EsucarUiState(
     val milestones: List<Milestone> = emptyList(),
     val submissions: List<Submission> = emptyList(),
     val students: List<Profile> = emptyList(),
+    val faq: List<FaqEntry> = emptyList(),
+    val calendar: List<CalendarEntry> = emptyList(),
     val error: String?=null,
     val notice: String?=null
 )
@@ -59,9 +61,14 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
     private suspend fun refreshLists() {
         val milestones=repo.milestones()
         val submissions=repo.submissions()
+        val faq=repo.faq()
+        val calendar=repo.calendar()
         val students=if(mutable.value.profile?.role=="TEACHER")
             repo.visibleProfiles().filter { it.role=="STUDENT" } else emptyList()
-        mutable.update { it.copy(milestones=milestones,submissions=submissions,students=students) }
+        mutable.update { it.copy(
+            milestones=milestones,submissions=submissions,students=students,
+            faq=faq,calendar=calendar
+        ) }
     }
 
     fun refresh()=execute {
