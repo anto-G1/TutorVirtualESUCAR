@@ -60,6 +60,7 @@ class EsucarRepository(context: Context) {
 
     suspend fun currentProfile(): Profile = readProfile(validSession())
     suspend fun milestones(): List<Milestone> = authorized { api.milestones(publicKey,it) }
+    suspend fun academicPrograms(): List<AcademicProgram> = authorized { api.academicPrograms(publicKey,it) }
     suspend fun submissions(): List<Submission> = authorized { api.submissions(publicKey,it) }
     suspend fun visibleProfiles(): List<Profile> = authorized { api.profiles(publicKey,it) }
     suspend fun faq(): List<FaqEntry> = authorized { api.faq(publicKey,it) }
