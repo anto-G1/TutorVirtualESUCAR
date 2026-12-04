@@ -7,6 +7,11 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.DELETE
+import retrofit2.http.Path
+import retrofit2.http.Headers
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Query
 
 data class Credentials(val email: String, val password: String)
@@ -37,6 +42,33 @@ data class Submission(
     @SerializedName("milestone_id") val milestoneId: Long,
     val status: String
 )
+data class SubmissionFile(
+    val id: String,
+    @SerializedName("submission_id") val submissionId: String,
+    @SerializedName("student_id") val studentId: String,
+    @SerializedName("storage_path") val storagePath: String,
+    @SerializedName("file_name") val fileName: String,
+    @SerializedName("mime_type") val mimeType: String,
+    @SerializedName("byte_size") val byteSize: Int,
+    @SerializedName("uploaded_at") val uploadedAt: String
+)
+data class NewSubmissionFile(
+    @SerializedName("submission_id") val submissionId: String,
+    @SerializedName("student_id") val studentId: String,
+    @SerializedName("storage_path") val storagePath: String,
+    @SerializedName("file_name") val fileName: String,
+    @SerializedName("mime_type") val mimeType: String,
+    @SerializedName("byte_size") val byteSize: Int
+)
+data class ReviewEntry(
+    val id: String,
+    @SerializedName("submission_id") val submissionId: String,
+    @SerializedName("teacher_id") val teacherId: String,
+    val decision: String,
+    val comment: String,
+    @SerializedName("reviewed_at") val reviewedAt: String
+)
+
 data class ProgressPayload(
     @SerializedName("p_milestone_id") val milestoneId: Long,
     @SerializedName("p_status") val status: String
@@ -147,6 +179,53 @@ interface EsucarApi {
         @Query("select") fields: String = "id,title,starts_on,ends_on,source_document,note,academic_year",
         @Query("order") order: String = "starts_on.asc"
     ): List<InstitutionalEvent>
+
+    @GET("rest/v1/submission_files")
+    suspend fun submissionFiles(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("select") fields: String = "id,submission_id,student_id,storage_path,file_name,mime_type,byte_size,uploaded_at",
+        @Query("order") order: String = "uploaded_at.desc"
+    ): List<SubmissionFile>
+
+    @GET("rest/v1/reviews")
+    suspend fun reviews(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("select") fields: String = "id,submission_id,teacher_id,decision,comment,reviewed_at",
+        @Query("order") order: String = "reviewed_at.desc"
+    ): List<ReviewEntry>
+
+    @POST("rest/v1/submission_files")
+    suspend fun registerFile(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Header("Prefer") prefer: String = "return=representation",
+        @Body data: NewSubmissionFile
+    ): List<SubmissionFile>
+
+    @POST("storage/v1/object/evidence/{path}")
+    suspend fun uploadEvidence(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Header("x-upsert") upsert: String = "false",
+        @Path(value = "path", encoded = true) path: String,
+        @Body data: RequestBody
+    ): ResponseBody
+
+    @GET("storage/v1/object/authenticated/evidence/{path}")
+    suspend fun downloadEvidence(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Path(value = "path", encoded = true) path: String
+    ): ResponseBody
+
+    @DELETE("storage/v1/object/evidence/{path}")
+    suspend fun removeEvidenceObject(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Path(value = "path", encoded = true) path: String
+    ): ResponseBody
 
     @POST("rest/v1/rpc/set_my_submission")
     suspend fun updateProgress(
