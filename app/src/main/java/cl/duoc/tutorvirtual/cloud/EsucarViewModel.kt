@@ -18,6 +18,7 @@ data class EsucarUiState(
     val students: List<Profile> = emptyList(),
     val faq: List<FaqEntry> = emptyList(),
     val calendar: List<CalendarEntry> = emptyList(),
+    val institutionalEvents: List<InstitutionalEvent> = emptyList(),
     val error: String?=null,
     val notice: String?=null
 )
