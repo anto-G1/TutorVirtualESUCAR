@@ -24,6 +24,12 @@ data class Profile(
     val role: String,
     @SerializedName("program_id") val programId: Long?
 )
+data class AcademicProgram(
+    val id: Long,
+    val code: String,
+    val name: String,
+    val cohort: String
+)
 data class Milestone(val id: Long, val position: Int, val title: String, val description: String)
 data class Submission(
     val id: String,
@@ -92,6 +98,14 @@ interface EsucarApi {
         @Header("Authorization") bearer: String,
         @Query("select") fields: String = "id,display_name,role,program_id"
     ): List<Profile>
+
+    @GET("rest/v1/academic_programs")
+    suspend fun academicPrograms(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("select") fields: String = "id,code,name,cohort",
+        @Query("order") order: String = "id.asc"
+    ): List<AcademicProgram>
 
     @GET("rest/v1/milestones")
     suspend fun milestones(
