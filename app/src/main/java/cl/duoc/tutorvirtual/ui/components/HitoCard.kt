@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.duoc.tutorvirtual.data.model.Hito
@@ -20,20 +19,6 @@ fun HitoCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    val fondoEstado = when (hito.estado) {
-        EstadoEntregable.POR_INICIAR -> Color(0xFFE9EEE8)
-        EstadoEntregable.EN_DESARROLLO -> Color(0xFFD8EAF7)
-        EstadoEntregable.ENVIADO -> Color(0xFFFFE9C8)
-        EstadoEntregable.APROBADO -> Color(0xFFD6EFDC)
-    }
-
-    val textoEstado = when (hito.estado) {
-        EstadoEntregable.POR_INICIAR -> Color(0xFF3B5141)
-        EstadoEntregable.EN_DESARROLLO -> Color(0xFF184B72)
-        EstadoEntregable.ENVIADO -> Color(0xFF805000)
-        EstadoEntregable.APROBADO -> Color(0xFF12632F)
-    }
-
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -106,21 +91,7 @@ fun HitoCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50.dp),
-                    color = fondoEstado
-                ) {
-                    Text(
-                        text = hito.estado.etiqueta,
-                        modifier = Modifier.padding(
-                            horizontal = 12.dp,
-                            vertical = 7.dp
-                        ),
-                        color = textoEstado,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                StatusBadge(statusKind(hito.estado.name))
 
                 Text(
                     text = "Ver detalle",

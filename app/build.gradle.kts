@@ -1,21 +1,51 @@
+import java.util.Properties
+import java.util.Base64
+import groovy.json.JsonSlurper
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val localSettings = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun configuration(name: String): String =
+    providers.gradleProperty(name).orNull ?: System.getenv(name) ?: localSettings.getProperty(name, "")
+fun kotlinString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+fun supabasePublicKey(): String {
+    val key = configuration("SUPABASE_PUBLISHABLE_KEY").trim()
+    if (key.isEmpty() || key.matches(Regex("sb_publishable_[A-Za-z0-9_-]+"))) return key
+
+    val parts = key.split('.')
+    val role = if (parts.size == 3 && parts.all { it.matches(Regex("[A-Za-z0-9_-]+")) }) {
+        runCatching {
+            val payload = Base64.getUrlDecoder().decode(parts[1]).decodeToString()
+            (JsonSlurper().parseText(payload) as? Map<*, *>)?.get("role")
+        }.getOrNull()
+    } else null
+    require(role == "anon") { "Configura SUPABASE_PUBLISHABLE_KEY con una clave publishable o anon." }
+    return key
 }
 
 android {
     namespace = "cl.duoc.tutorvirtual"
 
     compileSdk {
-        version = release(37)
+        version = release(36)
     }
 
     defaultConfig {
         applicationId = "cl.duoc.tutorvirtual"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "SUPABASE_URL", kotlinString(configuration("SUPABASE_URL")))
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", kotlinString(supabasePublicKey()))
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
@@ -23,13 +53,11 @@ android {
 
     buildTypes {
         release {
+            // Release crash observado en Lenovo: IllegalAccessError en
+            // kotlin.sequences tras optimización R8. Desactivar hasta
+            // aislar el problema y verificar un APK firmado en dispositivo.
             optimization {
-                enable = true
-                packageScope = setOf(
-                    "androidx.**",
-                    "kotlin.**",
-                    "kotlinx.**"
-                )
+                enable = false
             }
         }
     }
@@ -40,6 +68,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
@@ -49,16 +78,17 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
+    implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
     implementation(
-        "androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0"
+        "androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4"
     )
     implementation(
-        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0"
+        "androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4"
     )
     implementation(
         "androidx.datastore:datastore-preferences:1.1.7"
