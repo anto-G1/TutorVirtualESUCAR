@@ -409,6 +409,7 @@ private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarV
             }
         }
         if(current?.status=="APPROVED") item { DetailCard("Hito aprobado","Solo un profesor guía puede modificar una aprobación.") }
+        else if(current?.status=="SUBMITTED") item { DetailCard("Entrega en revisión","El docente guía revisará tu avance. Podrás adjuntar una nueva versión cuando registre observaciones.") }
         else {
             item { Text("Actualizar avance",style=MaterialTheme.typography.titleMedium) }
             item { OutlinedButton(onClick={vm.updateMilestone(milestone.id,"NOT_STARTED")},enabled=!state.loading && current?.status!="NOT_STARTED",modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text("Marcar por iniciar")} }
