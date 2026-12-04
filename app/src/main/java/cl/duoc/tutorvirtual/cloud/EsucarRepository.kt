@@ -1,6 +1,16 @@
 package cl.duoc.tutorvirtual.cloud
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
@@ -63,6 +73,102 @@ class EsucarRepository(context: Context) {
     suspend fun academicPrograms(): List<AcademicProgram> = authorized { api.academicPrograms(publicKey,it) }
     suspend fun submissions(): List<Submission> = authorized { api.submissions(publicKey,it) }
     suspend fun visibleProfiles(): List<Profile> = authorized { api.profiles(publicKey,it) }
+    suspend fun files(): List<SubmissionFile> = authorized { api.submissionFiles(publicKey,it) }
+    suspend fun reviews(): List<ReviewEntry> = authorized { api.reviews(publicKey,it) }
+
+    /**
+     * Obtiene un archivo seleccionado por SAF, valida tamaño y tipo, y lo guarda
+     * en el bucket privado evidence. Solo se registra como entregado cuando
+     * PostgREST confirma el registro de metadatos.
+     */
+    suspend fun uploadFile(
+        context: Context,
+        submission: Submission,
+        source: Uri
+    ): SubmissionFile = withContext(Dispatchers.IO) {
+        require(submission.status in setOf("NOT_STARTED","IN_PROGRESS","OBSERVED")) {
+            "Este hito no admite nuevos archivos en su estado actual."
+        }
+        val mime = context.contentResolver.getType(source)
+            ?: throw IllegalArgumentException("Formato de archivo no identificado.")
+        val suffix = when(mime) {
+            "application/pdf" -> "pdf"
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            else -> throw IllegalArgumentException("Solo se permiten PDF, JPEG y PNG.")
+        }
+        val title = context.contentResolver.query(source,null,null,null,null)?.use { cursor ->
+            val index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if(index>=0 && cursor.moveToFirst()) cursor.getString(index) else null
+        }?.take(160)?.takeIf { it.isNotBlank() } ?: "archivo.$suffix"
+        val bytes = context.contentResolver.openInputStream(source)?.use { input ->
+            val output=java.io.ByteArrayOutputStream()
+            val buffer=ByteArray(8192)
+            var total=0L
+            while(true) {
+                val count=input.read(buffer)
+                if(count < 0) break
+                total+=count
+                if(total > 10L*1024*1024) throw IllegalArgumentException("Máximo 10 MB por archivo.")
+                output.write(buffer,0,count)
+            }
+            output.toByteArray()
+        } ?: throw IOException("No fue posible abrir el archivo seleccionado.")
+        require(bytes.isNotEmpty()) { "El archivo seleccionado está vacío." }
+
+        val identity=validSession().uid
+        require(identity==submission.studentId) { "No puedes subir un documento a otro estudiante." }
+        val objectPath="$identity/${submission.id}/${UUID.randomUUID()}.$suffix"
+        val body=bytes.toRequestBody(mime.toMediaType())
+        authorized { bearer -> api.uploadEvidence(publicKey,bearer,path=objectPath,data=body).close() }
+        try {
+            authorized { bearer ->
+                api.registerFile(
+                    publicKey,bearer,
+                    data=NewSubmissionFile(
+                        submissionId=submission.id,
+                        studentId=identity,
+                        storagePath=objectPath,
+                        fileName=title,
+                        mimeType=mime,
+                        byteSize=bytes.size
+                    )
+                ).singleOrNull()
+                    ?: throw IOException("El servidor no confirmó el documento.")
+            }
+        } catch(e:Exception) {
+            // Compensación: el objeto no debe quedar huérfano si falló metadata.
+            runCatching {
+                authorized { bearer -> api.removeEvidenceObject(publicKey,bearer,path=objectPath).close() }
+            }
+            throw e
+        }
+    }
+
+    /** Archivo privado temporal; jamás se comparte una URL pública de Storage. */
+    suspend fun downloadFile(context:Context,file:SubmissionFile): Uri = withContext(Dispatchers.IO) {
+        require(file.storagePath.matches(Regex("[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|jpg|png)"))) {
+            "Ruta inválida de documento."
+        }
+        val folder=File(context.filesDir,"respaldos/cloud").apply { mkdirs() }
+        val extension=file.storagePath.substringAfterLast('.')
+        val local=File(folder,"${UUID.randomUUID()}.$extension")
+        try {
+            val response=authorized { bearer ->
+                api.downloadEvidence(publicKey,bearer,path=file.storagePath)
+            }
+            response.use { data ->
+                data.byteStream().use { input ->
+                    local.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",local)
+        } catch(e:Exception) {
+            local.delete()
+            throw e
+        }
+    }
+
     suspend fun faq(): List<FaqEntry> = authorized { api.faq(publicKey,it) }
     suspend fun calendar(): List<CalendarEntry> = authorized { api.calendar(publicKey,it) }
     suspend fun institutionalEvents(): List<InstitutionalEvent> = authorized { api.institutionalEvents(publicKey,it) }
