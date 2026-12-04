@@ -41,6 +41,26 @@ data class ReviewPayload(
     @SerializedName("p_comment") val comment: String
 )
 
+/** Información institucional pública para usuarios autenticados, leída desde PostgreSQL. */
+data class FaqEntry(
+    val id: Long,
+    val chapter: String,
+    val question: String,
+    val answer: String,
+    @SerializedName("source_document") val sourceDocument: String,
+    @SerializedName("source_page") val sourcePage: Int?
+)
+
+data class CalendarEntry(
+    val id: Long,
+    @SerializedName("program_id") val programId: Long,
+    val title: String,
+    @SerializedName("starts_on") val startsOn: String,
+    @SerializedName("ends_on") val endsOn: String?,
+    @SerializedName("source_document") val sourceDocument: String,
+    val note: String?
+)
+
 interface EsucarApi {
     @POST("auth/v1/token")
     suspend fun login(
@@ -77,6 +97,23 @@ interface EsucarApi {
         @Header("Authorization") bearer: String,
         @Query("select") fields: String = "id,student_id,milestone_id,status"
     ): List<Submission>
+
+    @GET("rest/v1/faq_entries")
+    suspend fun faq(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("select") fields: String = "id,chapter,question,answer,source_document,source_page",
+        @Query("active") active: String = "eq.true",
+        @Query("order") order: String = "id.asc"
+    ): List<FaqEntry>
+
+    @GET("rest/v1/academic_calendar")
+    suspend fun calendar(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("select") fields: String = "id,program_id,title,starts_on,ends_on,source_document,note",
+        @Query("order") order: String = "starts_on.asc"
+    ): List<CalendarEntry>
 
     @POST("rest/v1/rpc/set_my_submission")
     suspend fun updateProgress(
