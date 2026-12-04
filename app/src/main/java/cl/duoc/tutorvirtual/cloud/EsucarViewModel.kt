@@ -62,6 +62,7 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
 
     private suspend fun refreshLists() {
         val milestones=repo.milestones()
+        val programs=repo.academicPrograms()
         val submissions=repo.submissions()
         val faq=repo.faq()
         val calendar=repo.calendar()
@@ -75,7 +76,7 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         val students=if(mutable.value.profile?.role=="TEACHER")
             repo.visibleProfiles().filter { it.role=="STUDENT" } else emptyList()
         mutable.update { it.copy(
-            milestones=milestones,submissions=submissions,students=students,
+            milestones=milestones,programs=programs,submissions=submissions,students=students,
             faq=faq,calendar=calendar,institutionalEvents=institutional
         ) }
     }
