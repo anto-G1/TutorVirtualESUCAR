@@ -2,12 +2,15 @@ name: Android CI · ESUCAR
 on:
   pull_request:
     branches: [development, certification, production]
-  push:
-    branches: [feature/hito3-supabase-integracion]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Evita compilar dos veces el mismo PR y consumir innecesariamente minutos gratuitos.
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
