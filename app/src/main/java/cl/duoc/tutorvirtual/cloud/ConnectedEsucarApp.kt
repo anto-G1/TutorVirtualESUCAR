@@ -385,10 +385,29 @@ private fun statusLabel(status:String):String = when(status) {
 @Composable
 private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarViewModel,onBack:()->Unit,showBack:Boolean=false) {
     val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
+    val evidence = remember(state.files,current?.id) { state.files.filter { it.submissionId == current?.id } }
+    val history = remember(state.reviews,current?.id) { state.reviews.filter { it.submissionId == current?.id } }
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        
+        if (showBack) item { TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)) { Text("← Volver a mis hitos") } }
         item { IntroSection("ETAPA ${milestone.position}",milestone.title,milestone.description) }
         item { Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Text("Estado actual",style=MaterialTheme.typography.titleMedium); StatusBadge(statusKind(current?.status)) } } }
+        item {
+            Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Text("Documentos de la entrega",style=MaterialTheme.typography.titleMedium)
+                    EvidenceList(evidence,vm)
+                    EvidencePicker(current,vm,state.loading)
+                }
+            }
+        }
+        item {
+            Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("Historial de evaluaciones",style=MaterialTheme.typography.titleMedium)
+                    ReviewHistory(history)
+                }
+            }
+        }
         if(current?.status=="APPROVED") item { DetailCard("Hito aprobado","Solo un profesor guía puede modificar una aprobación.") }
         else {
             item { Text("Actualizar avance",style=MaterialTheme.typography.titleMedium) }
@@ -411,7 +430,15 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
             Card(shape=RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(student?.displayName ?: "Estudiante asignado",style=MaterialTheme.typography.titleMedium)
-                    Text("Hito ${submission.milestoneId}"); StatusBadge(statusKind(submission.status))
+                    Text(
+                        state.milestones.firstOrNull { it.id == submission.milestoneId }?.title ?: "Hito ${submission.milestoneId}",
+                        style=MaterialTheme.typography.bodyMedium
+                    )
+                    StatusBadge(statusKind(submission.status))
+                    Text("Documentos adjuntos",style=MaterialTheme.typography.titleSmall)
+                    EvidenceList(state.files.filter { it.submissionId==submission.id },vm)
+                    Text("Historial de revisiones",style=MaterialTheme.typography.titleSmall)
+                    ReviewHistory(state.reviews.filter { it.submissionId==submission.id })
                     if(submission.status in setOf("SUBMITTED","OBSERVED")) {
                         OutlinedTextField(
                             value=comments[submission.id].orEmpty(),
