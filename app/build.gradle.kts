@@ -1,3 +1,8 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
 import java.util.Properties
 
 val localSettings = Properties().apply {
@@ -9,10 +14,6 @@ fun configuration(name: String): String =
 fun kotlinString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-}
 
 android {
     namespace = "cl.duoc.tutorvirtual"
