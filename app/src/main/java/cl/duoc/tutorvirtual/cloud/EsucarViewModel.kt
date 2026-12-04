@@ -14,6 +14,7 @@ data class EsucarUiState(
     val loading: Boolean=true,
     val profile: Profile?=null,
     val milestones: List<Milestone> = emptyList(),
+    val programs: List<AcademicProgram> = emptyList(),
     val submissions: List<Submission> = emptyList(),
     val students: List<Profile> = emptyList(),
     val faq: List<FaqEntry> = emptyList(),
