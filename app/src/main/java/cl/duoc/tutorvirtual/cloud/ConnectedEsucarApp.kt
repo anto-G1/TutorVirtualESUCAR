@@ -7,15 +7,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.ui.text.style.TextAlign
 import cl.duoc.tutorvirtual.ui.theme.AppearanceMode
 import cl.duoc.tutorvirtual.ui.theme.EsucarColors
 import cl.duoc.tutorvirtual.ui.theme.LocalEsucarIsDark
@@ -109,7 +114,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
         listOf("Inicio", "Revisiones", "FAQ", "Calendario", "Perfil")
     else listOf("Inicio", "Hitos", "FAQ", "Calendario", "Perfil")
 
-    val glyphs = listOf("⌂", "☷", "?", "▦", "◉")
+    val navIcons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.HelpOutline, Icons.Filled.DateRange, Icons.Filled.Person)
     val select: (Int) -> Unit = { index ->
         selected = index
         milestoneId = -1L
@@ -152,7 +157,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                                 }
                             }
                             2 -> FaqRemotePage(state)
-                            3 -> CalendarRemotePage(state)
+                            3 -> CalendarRemotePage(state, vm::refresh)
                             else -> ProfilePage(profile,vm,appearance)
                         }
                     }
@@ -163,6 +168,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
         if (isTablet) {
             Row(Modifier.fillMaxSize()) {
                 NavigationRail(
+                    modifier=Modifier.width(112.dp),
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     Spacer(Modifier.height(14.dp))
@@ -170,10 +176,10 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                         NavigationRailItem(
                             selected = selected == index,
                             onClick = { select(index) },
-                            icon = { Text(glyphs[index],style=MaterialTheme.typography.titleLarge) },
+                            icon = { Icon(navIcons[index],contentDescription=null,modifier=Modifier.size(24.dp)) },
                             label = { Text(tab) },
                             alwaysShowLabel = true,
-                            modifier = Modifier.heightIn(min=60.dp)
+                            modifier = Modifier.heightIn(min=66.dp)
                         )
                     }
                 }
@@ -194,7 +200,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                             NavigationBarItem(
                                 selected=selected==index,
                                 onClick={select(index)},
-                                icon={Text(glyphs[index],style=MaterialTheme.typography.titleLarge)},
+                                icon={Icon(navIcons[index],contentDescription=null,modifier=Modifier.size(24.dp))},
                                 label={Text(tab)}
                             )
                         }
@@ -463,35 +469,84 @@ private fun FaqRemotePage(state: EsucarUiState) {
 
 /** Fechas dinámicas por programa, sin inventar hitos ni calendarios. */
 @Composable
-private fun CalendarRemotePage(state: EsucarUiState) {
-    val programId=state.profile?.programId
-    val entries=state.calendar.filter { programId == null || it.programId == programId }
-    LazyColumn(
-        modifier=Modifier.fillMaxSize(),
-        contentPadding=PaddingValues(24.dp),
-        verticalArrangement=Arrangement.spacedBy(16.dp)
+private fun CalendarRemotePage(state: EsucarUiState, onRefresh: () -> Unit) {
+    val programId = state.profile?.programId
+    val entries = state.calendar.filter { programId == null || it.programId == programId }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            IntroSection("Planificación","Calendario académico",
-                "Fechas publicadas para tu programa. Pueden cambiar según la institución.")
-        }
-        if(entries.isEmpty()) {
-            item { DetailCard("Sin fechas oficiales disponibles",
-                "El calendario de esta promoción todavía no está cargado o tu cuenta no tiene un programa asignado.") }
-        }
-        items(entries,key={it.id}) { entry ->
-            Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text(entry.title,style=MaterialTheme.typography.titleMedium)
-                    Text(entry.startsOn +
-                        (entry.endsOn?.let { " — $it" } ?: ""),
-                        style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.primary)
-                    entry.note?.let {
-                        Text(it,style=MaterialTheme.typography.bodyMedium)
+        IntroSection(
+            "Planificación", "Calendario académico",
+            "Fechas oficiales publicadas para el programa académico. La institución puede actualizarlas."
+        )
+        if (entries.isEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f),contentAlignment = Alignment.Center) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().widthIn(max=560.dp),
+                    shape=RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier=Modifier.fillMaxWidth().padding(28.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally,
+                        verticalArrangement=Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            shape=RoundedCornerShape(18.dp),
+                            color=MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Icon(
+                                imageVector=Icons.Filled.EventBusy,
+                                contentDescription=null,
+                                tint=MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier=Modifier.padding(16.dp).size(36.dp)
+                            )
+                        }
+                        Text(
+                            "Sin fechas oficiales publicadas",
+                            style=MaterialTheme.typography.titleLarge,
+                            textAlign=TextAlign.Center
+                        )
+                        Text(
+                            "El calendario de este programa todavía no tiene fechas cargadas en Supabase. " +
+                                "Cuando se publiquen fechas verificadas, aparecerán aquí.",
+                            style=MaterialTheme.typography.bodyMedium,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign=TextAlign.Center
+                        )
+                        OutlinedButton(
+                            onClick=onRefresh,
+                            enabled=!state.loading,
+                            modifier=Modifier.heightIn(min=48.dp)
+                        ) { Text("Comprobar actualizaciones") }
                     }
-                    Text("Origen: " + entry.sourceDocument,
-                        style=MaterialTheme.typography.bodySmall,
-                        color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier=Modifier.fillMaxSize(),
+                contentPadding=PaddingValues(bottom=24.dp),
+                verticalArrangement=Arrangement.spacedBy(14.dp)
+            ) {
+                items(entries,key={it.id}) { entry ->
+                    Card(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Text(entry.title,style=MaterialTheme.typography.titleMedium)
+                            Text(
+                                entry.startsOn + (entry.endsOn?.let { " — $it" } ?: ""),
+                                style=MaterialTheme.typography.bodyLarge,
+                                color=MaterialTheme.colorScheme.primary
+                            )
+                            entry.note?.let { Text(it,style=MaterialTheme.typography.bodyMedium) }
+                            Text(
+                                "Origen: " + entry.sourceDocument,
+                                style=MaterialTheme.typography.bodySmall,
+                                color=MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
