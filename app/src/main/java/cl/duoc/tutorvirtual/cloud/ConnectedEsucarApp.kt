@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -150,7 +152,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                                                     DetailCard("Selecciona un hito",
                                                         "Elige una etapa en la lista para revisar sus detalles y registrar avances.")
                                                 }
-                                            } else StudentDetailPage(current,state,vm,onBack={milestoneId=-1L})
+                                            } else StudentDetailPage(current,state,vm,onBack={milestoneId=-1L},showBack=true)
                                         }
                                     }
                                 } else {
@@ -381,7 +383,7 @@ private fun statusLabel(status:String):String = when(status) {
 }
 
 @Composable
-private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarViewModel,onBack:()->Unit) {
+private fun StudentDetailPage(milestone:Milestone,state:EsucarUiState,vm:EsucarViewModel,onBack:()->Unit,showBack:Boolean=false) {
     val current=state.submissions.firstOrNull { it.milestoneId==milestone.id && it.studentId==state.profile?.id }
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         
@@ -468,11 +470,14 @@ private fun ProfilePage(profile:Profile,programs:List<AcademicProgram>,vm:Esucar
 @Composable
 private fun FaqRemotePage(state: EsucarUiState) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(state.faq,query) {
+    var selectedChapter by rememberSaveable { mutableStateOf("Todos") }
+    val chapters = remember(state.faq) { listOf("Todos") + state.faq.map { it.chapter }.distinct() }
+    val results = remember(state.faq,query,selectedChapter) {
         state.faq.filter {
-            query.isBlank() || it.question.contains(query, ignoreCase=true) ||
+            (selectedChapter == "Todos" || it.chapter == selectedChapter) &&
+            (query.isBlank() || it.question.contains(query, ignoreCase=true) ||
                 it.answer.contains(query, ignoreCase=true) ||
-                it.chapter.contains(query, ignoreCase=true)
+                it.chapter.contains(query, ignoreCase=true))
         }
     }
     LazyColumn(
@@ -482,25 +487,52 @@ private fun FaqRemotePage(state: EsucarUiState) {
     ) {
         item {
             IntroSection("Consulta académica", "Preguntas frecuentes",
-                "Respuestas publicadas en la base de datos con su documento de origen.")
+                "Orientaciones de la guía metodológica para escribir y preparar tu defensa.")
+        }
+        item {
+            Text(
+                "Las respuestas son orientaciones generales: prevalecen la pauta de tu programa y las indicaciones de tu profesor guía.",
+                style=MaterialTheme.typography.bodyMedium,
+                color=MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         item {
             OutlinedTextField(
-                value=query,
-                onValueChange={query=it},
-                label={Text("Buscar entre las preguntas")},
-                singleLine=true,
-                modifier=Modifier.fillMaxWidth(),
+                value=query, onValueChange={query=it},
+                label={Text("Buscar preguntas o respuestas")},
+                singleLine=true, modifier=Modifier.fillMaxWidth(),
                 shape=RoundedCornerShape(14.dp)
             )
         }
-        if (state.faq.isEmpty()) {
+        if (state.faq.isNotEmpty()) {
             item {
-                DetailCard("Aún no hay contenido publicado",
-                    "Las respuestas oficiales se mostrarán aquí cuando la institución valide y cargue los documentos en Supabase.")
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp)
+                ) {
+                    chapters.forEach { chapter ->
+                        FilterChip(
+                            selected=selectedChapter==chapter,
+                            onClick={ selectedChapter=chapter },
+                            label={ Text(chapter.removePrefix("Capítulo "),maxLines=1) },
+                            modifier=Modifier.heightIn(min=48.dp)
+                        )
+                    }
+                }
             }
+            item {
+                Text(
+                    "${results.size} preguntas encontradas",
+                    style=MaterialTheme.typography.bodySmall,
+                    color=MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (state.faq.isEmpty()) {
+            item { DetailCard("Sin preguntas publicadas",
+                "La guía aparecerá aquí cuando sus preguntas y respuestas estén disponibles en Supabase.") }
         } else if (results.isEmpty()) {
-            item { DetailCard("Sin resultados", "Prueba otra palabra o frase de búsqueda.") }
+            item { DetailCard("Sin coincidencias", "Cambia el capítulo o prueba otra palabra.") }
         }
         items(results,key={it.id}) { entry ->
             var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
@@ -509,18 +541,20 @@ private fun FaqRemotePage(state: EsucarUiState) {
                 onClick={expanded=!expanded},
                 shape=RoundedCornerShape(18.dp)
             ) {
-                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Text(entry.chapter,style=MaterialTheme.typography.labelMedium,color=accentText())
                     Text(entry.question,style=MaterialTheme.typography.titleMedium)
                     if (expanded) {
                         Text(entry.answer,style=MaterialTheme.typography.bodyMedium)
                         HorizontalDivider()
-                        Text("Fuente: " + entry.sourceDocument +
-                            (entry.sourcePage?.let { " · pág. $it" } ?: ""),
+                        Text(
+                            "Fuente: Guía metodológica ESUCAR" +
+                            (entry.sourcePage?.let { " · Página $it" } ?: ""),
                             style=MaterialTheme.typography.bodySmall,
-                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            color=MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     } else {
-                        Text("Toca para ver la respuesta",
+                        Text("Toca para consultar la respuesta",
                             style=MaterialTheme.typography.bodySmall,
                             color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
