@@ -53,6 +53,14 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         }
     }
 
+    internal fun access(mode:Access,email:String,password:String,code:String,done:(Access)->Unit) {
+        if (mode == Access.LOGIN) { login(email,password); return }
+        execute {
+            repo.account(mode,email,password,code)
+            done(mode)
+        }
+    }
+
     fun login(email:String,password:String)=execute {
         val profile=repo.signIn(email,password)
         mutable.update { it.copy(profile=profile) }

@@ -17,8 +17,23 @@ import retrofit2.HttpException
 class EsucarRepository(context: Context) {
     private val session = SecureSession(context)
     private val api = EsucarApiFactory.create(BuildSettings.url)
+    private val calendarService = cl.duoc.tutorvirtual.BuildConfig.CALENDAR_URL.takeIf { it.isNotBlank() }?.let { EsucarApiFactory.create(it) } ?: api
     private val publicKey = BuildSettings.publicKey
     private val refreshMutex = Mutex()
+
+    internal suspend fun account(mode:Access, email:String, password:String, code:String) {
+        require(AccessRules.email(email) && AccessRules.password(mode,password))
+        when(mode) {
+            Access.REGISTER -> api.register(publicKey, Credentials(email,password))
+            Access.RECOVER -> api.recover(publicKey,mapOf("email" to email))
+            Access.RESET -> {
+                require(AccessRules.code(code))
+                val auth = api.verifyCode(publicKey,mapOf("email" to email,"token" to code,"type" to "recovery"))
+                api.resetPassword(publicKey,"Bearer "+auth.accessToken,mapOf("password" to password))
+            }
+            Access.LOGIN -> error("Usa el inicio de sesión")
+        }
+    }
 
     fun hasSession() = session.load() != null
     fun clearSession() = session.clear()
@@ -178,20 +193,20 @@ class EsucarRepository(context: Context) {
     suspend fun saveEvent(id: Long?, title: String, start: String, end: String, note: String) {
         val data = institutionalEventFields(title, start, end, note)
         val changed = authorized {
-            if (id == null) api.createEvent(publicKey, it, data + ("source_document" to MANAGED_EVENT_SOURCE))
-            else api.updateEvent(publicKey, it, "eq.$id", data)
+            if (id == null) calendarService.createEvent(publicKey, it, data + ("source_document" to MANAGED_EVENT_SOURCE))
+            else calendarService.updateEvent(publicKey, it, "eq.$id", data)
         }
         check(changed.size == 1) { "El servidor no confirmó el cambio del evento." }
     }
 
     suspend fun deleteEvent(id: Long) {
-        val deleted = authorized { api.deleteEvent(publicKey, it, "eq.$id") }
+        val deleted = authorized { calendarService.deleteEvent(publicKey, it, "eq.$id") }
         check(deleted.size == 1) { "El servidor no confirmó la eliminación del evento." }
     }
 
     suspend fun faq(): List<FaqEntry> = authorized { api.faq(publicKey,it) }
     suspend fun calendar(): List<CalendarEntry> = authorized { api.calendar(publicKey,it) }
-    suspend fun institutionalEvents(): List<InstitutionalEvent> = authorized { api.institutionalEvents(publicKey,it) }
+    suspend fun institutionalEvents(): List<InstitutionalEvent> = authorized { calendarService.institutionalEvents(publicKey,it) }
     suspend fun saveProgress(id: Long,status: String): Submission {
         require(status in setOf("NOT_STARTED","IN_PROGRESS","SUBMITTED")) { "Solo el profesor guía puede aprobar." }
         return authorized { api.updateProgress(publicKey,it,data=ProgressPayload(id,status)) }

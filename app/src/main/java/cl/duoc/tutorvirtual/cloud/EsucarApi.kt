@@ -110,6 +110,14 @@ data class CalendarEntry(
 )
 
 interface EsucarApi {
+    @POST("auth/v1/signup")
+    suspend fun register(@Header("apikey") key:String, @Body data:Credentials)
+    @POST("auth/v1/recover")
+    suspend fun recover(@Header("apikey") key:String, @Body data:Map<String,String>)
+    @POST("auth/v1/verify")
+    suspend fun verifyCode(@Header("apikey") key:String, @Body data:Map<String,String>): AuthTokens
+    @retrofit2.http.PUT("auth/v1/user")
+    suspend fun resetPassword(@Header("apikey") key:String, @Header("Authorization") token:String, @Body data:Map<String,String>)
     @POST("auth/v1/token")
     suspend fun login(
         @Header("apikey") apiKey: String,

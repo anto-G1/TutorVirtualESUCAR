@@ -1,5 +1,6 @@
 package cl.duoc.tutorvirtual.cloud
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -64,62 +65,87 @@ fun ConnectedEsucarApp(appearance: AppearancePreference) {
     val vm: EsucarViewModel = viewModel(factory = EsucarViewModel.Factory(repository))
     val state by vm.state.collectAsState()
     if (state.profile == null) {
-        LoginPage(state.loading, state.error, vm::login)
+        LoginPage(state.loading, state.error, vm::access)
     } else {
         AcademicShell(state, vm, appearance)
     }
 }
 
 @Composable
-private fun LoginPage(loading: Boolean, error: String?, onLogin: (String,String) -> Unit) {
+private fun LoginPage(loading:Boolean, error:String?, submit:(Access,String,String,String,(Access)->Unit)->Unit) {
+    var mode by rememberSaveable { mutableStateOf(Access.LOGIN) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp), shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("TUTOR VIRTUAL  /  ESUCAR", style = MaterialTheme.typography.labelMedium, color = accentText())
-                Text("Tu trabajo, en orden.", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text("Accede con la cuenta asignada por tu institución. Tu rol se valida con la base de datos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = email, onValueChange = { email = it.trim() },
-                    label = { Text("Correo electrónico") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    singleLine = true, enabled = !loading, modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it },
-                    label = { Text("Contraseña") }, visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true, enabled = !loading, modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Button(
-                    onClick = { onLogin(email,password) },
-                    enabled = !loading && email.contains("@") && password.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                ) {
-                    if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Text("Iniciar sesión")
+    var code by remember { mutableStateOf("") }
+    var notice by rememberSaveable { mutableStateOf("") }
+    var attempted by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
+    fun change(next:Access) {
+        mode=next
+        password=""
+        code=""
+        attempted=false
+        sent=false
+        notice=""
+    }
+    val badEmail = !AccessRules.email(email)
+    val badPass = !AccessRules.password(mode,password)
+    val badCode = mode==Access.RESET && !AccessRules.code(code)
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),contentAlignment=Alignment.Center) {
+        Card(Modifier.widthIn(max=480.dp).fillMaxWidth(),shape=RoundedCornerShape(24.dp)) {
+            Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("TUTOR VIRTUAL  /  ESUCAR",style=MaterialTheme.typography.labelMedium,color=accentText())
+                Text(if(mode==Access.LOGIN) "Tu trabajo, en orden." else mode.label,style=MaterialTheme.typography.headlineMedium)
+                if(mode==Access.REGISTER) Text("Usa tu correo institucional. El registro crea un perfil de estudiante.")
+                if(mode==Access.RECOVER) Text("Solicita un código de recuperación por correo.")
+                if(notice.isNotEmpty()) Text(notice)
+                OutlinedTextField(email,{email=it.trim()},label={Text("Correo electrónico")},singleLine=true,
+                    enabled=!loading && mode!=Access.RESET,modifier=Modifier.fillMaxWidth(),
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),isError=attempted && badEmail,
+                    supportingText={if(attempted && badEmail) Text("⚠ Ingresa un correo válido.")})
+                if(mode==Access.RESET) OutlinedTextField(code,{code=it.trim()},label={Text("Código del correo")},
+                    enabled=!loading,singleLine=true,modifier=Modifier.fillMaxWidth(),isError=attempted && badCode,
+                    supportingText={if(attempted && badCode) Text("⚠ Revisa los dígitos del código.")})
+                if(mode!=Access.RECOVER) OutlinedTextField(password,{password=it},label={Text(if(mode==Access.RESET) "Nueva contraseña" else "Contraseña")},
+                    visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+                    singleLine=true,enabled=!loading,modifier=Modifier.fillMaxWidth(),isError=attempted && badPass,
+                    supportingText={if(attempted && badPass) Text(if(mode==Access.LOGIN) "⚠ Ingresa tu contraseña." else "⚠ Usa al menos 8 caracteres.")})
+                if(sent && error!=null) Text(error,color=MaterialTheme.colorScheme.error)
+                Button(onClick={
+                    attempted=true
+                    if(!badEmail && !badPass && !badCode) {
+                        sent=true
+                        submit(mode,email,password,code) { previous ->
+                            change(if(previous==Access.RECOVER) Access.RESET else Access.LOGIN)
+                            notice=when(previous) {
+                                Access.REGISTER -> "Revisa tu correo para confirmar la cuenta antes de ingresar."
+                                Access.RECOVER -> "Si la cuenta existe, revisa tu correo e ingresa el código."
+                                else -> "Contraseña actualizada. Inicia sesión."
+                            }
+                        }
+                    }
+                },enabled=!loading,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) {
+                    if(loading) CircularProgressIndicator(Modifier.size(20.dp)) else Text(mode.label)
                 }
-                Text("Acceso restringido a estudiantes y profesores guía autorizados.", style = MaterialTheme.typography.bodySmall)
+                if(mode==Access.LOGIN) {
+                    TextButton({change(Access.REGISTER)},enabled=!loading){Text("Crear cuenta")}
+                    TextButton({change(Access.RECOVER)},enabled=!loading){Text("Olvidé mi contraseña")}
+                } else TextButton({change(Access.LOGIN)},enabled=!loading){Text("Volver al inicio de sesión")}
             }
         }
     }
 }
-
 @Composable
 private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance: AppearancePreference) {
     val profile = state.profile ?: return
     val teacher = profile.role == "TEACHER"
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var milestoneId by rememberSaveable { mutableLongStateOf(-1L) }
-    val tabs = if (teacher)
-        listOf("Inicio", "Revisiones", "FAQ", "Calendario", "Perfil")
-    else listOf("Inicio", "Hitos", "FAQ", "Calendario", "Perfil")
-
-    val navIcons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.HelpOutline, Icons.Filled.DateRange, Icons.Filled.Person)
+    val portal = Portal.forRole(profile.role)
+    val labels = listOf("Inicio", if (teacher) "Revisiones" else "Hitos", "FAQ", "Calendario", "Perfil")
+    val icons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.HelpOutline, Icons.Filled.DateRange, Icons.Filled.Person)
+    val tabs = portal.routes.map { labels[it] }
+    val navIcons = portal.routes.map { icons[it] }
     val select: (Int) -> Unit = { index ->
         selected = index
         milestoneId = -1L
@@ -135,7 +161,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                 if (state.notice != null) MessageBanner(state.notice, false)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.fillMaxSize().widthIn(max = 1060.dp)) {
-                        when(selected) {
+                        when (portal.route(selected)) {
                             0 -> HomePage(state, teacher, onOpenWork = { select(1) })
                             1 -> if (teacher) TeacherPage(state, vm) else {
                                 if (isTablet) {
@@ -192,13 +218,13 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                 Scaffold(
                     modifier=Modifier.weight(1f),
                     containerColor=MaterialTheme.colorScheme.background,
-                    topBar = { AcademicHeader(teacher, state.loading, vm::refresh) }
+                    topBar = { AcademicHeader(portal.heading, state.loading, vm::refresh) }
                 ) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { contentArea() } }
             }
         } else {
             Scaffold(
                 containerColor=MaterialTheme.colorScheme.background,
-                topBar={ AcademicHeader(teacher,state.loading,vm::refresh) },
+                topBar={ AcademicHeader(portal.heading,state.loading,vm::refresh) },
                 bottomBar={
                     NavigationBar {
                         tabs.forEachIndexed { index, tab ->
@@ -217,7 +243,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
 }
 
 @Composable
-private fun AcademicHeader(teacher:Boolean, loading:Boolean, onRefresh:()->Unit) {
+private fun AcademicHeader(portal:String, loading:Boolean, onRefresh:()->Unit) {
     Surface(shadowElevation=1.dp) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=18.dp, vertical=10.dp),
@@ -226,7 +252,7 @@ private fun AcademicHeader(teacher:Boolean, loading:Boolean, onRefresh:()->Unit)
         ) {
             Column {
                 Text("ESUCAR",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleMedium)
-                Text(if(teacher) "Portal del profesor guía" else "Portal del estudiante",
+                Text(portal,
                     style=MaterialTheme.typography.labelSmall,
                     color=MaterialTheme.colorScheme.onSurfaceVariant)
             }

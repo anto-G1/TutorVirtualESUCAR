@@ -2,7 +2,11 @@
 
 Aplicación **Android (Kotlin + Jetpack Compose)** para apoyar el seguimiento académico de trabajos de título de estudiantes de la Escuela de Suboficiales. Este repositorio contiene el código fuente de una **versión académica en evaluación**, no una publicación oficial de la institución.
 
-> **Estado (4 de diciembre de 2026):** APK Release firmado y validado manualmente en una tablet Lenovo por el equipo; todavía **no existe una descarga oficial publicada**. El proyecto está en el [PR #9](https://github.com/anto-G1/TutorVirtualESUCAR/pull/9) y requiere revisión antes de integrarse.
+## Versión 1.1 EFT
+
+La [guía de integración](docs/INTEGRACION_EFT.md) describe el registro y la recuperación por código, los cuatro perfiles, la gestión del calendario, los feriados de Chile y el servicio opcional de Spring Boot. El proyecto conserva el identificador de la app original.
+
+> **Antecedentes de la versión 1.0 (4 de diciembre de 2026):** APK Release firmado y validado manualmente en una tablet Lenovo por el equipo; todavía **no existe una descarga oficial publicada**. El proyecto está en el [PR #9](https://github.com/anto-G1/TutorVirtualESUCAR/pull/9) y requiere revisión antes de integrarse.
 
 ## Funcionalidades del recorrido conectado
 
@@ -55,3 +59,9 @@ Ver [Expediente de entrega candidata](docs/ENTREGA_CANDIDATA_1_0.md) y [Notas de
 - Descargas temporales: falta limpieza automática y revisión de su ciclo de vida.
 - Hay advertencias de seguridad de Supabase aún por revisar antes de uso institucional; la suite de ensayo no constituye una auditoría de producción.
 - No está autorizada ni garantizada la difusión pública del escudo/identidad de la Escuela.
+
+## APK de evaluación
+
+[Descargar ESUCAR EFT 1.1](entregables/eft/ESUCAR-EFT-1.1.apk). Esta edición firmada se instala en paralelo con la 1.0. Usa el identificador cl.duoc.tutorvirtual.eft y conexión directa a Supabase. La rama conserva cl.duoc.tutorvirtual al compilar. La clave de evaluación eft.jks se mantiene fuera de Git en work/firma del entorno de preparación.
+
+SHA-256 del APK: BD31E622276A2ED2646922AB69FF7B015464AB11B4B48A3B36F3381082AE2C25
