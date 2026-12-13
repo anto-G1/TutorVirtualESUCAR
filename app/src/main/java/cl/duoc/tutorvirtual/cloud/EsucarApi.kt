@@ -110,6 +110,15 @@ data class CalendarEntry(
 )
 
 interface EsucarApi {
+    @POST("rest/v1/rpc/eft_dashboard")
+    suspend fun dashboard(@Header("apikey") key:String, @Header("Authorization") bearer:String,
+        @Body args:Map<String,String>): Dashboard
+    @POST("rest/v1/rpc/eft_change_role")
+    suspend fun changeRole(@Header("apikey") key:String, @Header("Authorization") bearer:String,
+        @Body args:Map<String,String>): Boolean
+    @POST("rest/v1/rpc/eft_manage_faq")
+    suspend fun writeFaq(@Header("apikey") key:String, @Header("Authorization") bearer:String,
+        @Body args:Map<String,Any>): Boolean
     @POST("auth/v1/signup")
     suspend fun register(@Header("apikey") key:String, @Body data:Credentials)
     @POST("auth/v1/recover")

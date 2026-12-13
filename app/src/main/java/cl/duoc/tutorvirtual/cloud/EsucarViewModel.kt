@@ -13,6 +13,7 @@ import retrofit2.HttpException
 import java.io.IOException
 
 data class EsucarUiState(
+    val dashboard: Dashboard?=null,
     val loading: Boolean=true,
     val profile: Profile?=null,
     val milestones: List<Milestone> = emptyList(),
@@ -72,7 +73,54 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         refreshLists()
     }
 
+    private suspend fun refreshManagement(profile: Profile) = kotlinx.coroutines.supervisorScope {
+        val failed = mutableListOf<String>()
+        suspend fun section(label: String, read: suspend () -> (EsucarUiState) -> EsucarUiState) {
+            try {
+                val applyResult = read()
+                mutable.update { if (it.profile?.id == profile.id) applyResult(it) else it }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed.add(label)
+                mutable.update { if (it.profile?.id == profile.id)
+                    it.copy(error="No se pudo cargar: " + failed.joinToString() + ". Pulsa Actualizar.")
+                    else it }
+            }
+        }
+        launch { section("panel de gestión") {
+            val panel=repo.dashboard()
+            return@section { it.copy(dashboard=panel) }
+        } }
+        launch { section("FAQ") {
+            val rows = repo.faq()
+            return@section { it.copy(faq = rows) }
+        } }
+        launch { section("calendario institucional") {
+            val rows = try { repo.institutionalEvents() } catch(e: Exception) {
+                if (e !is IOException && (e !is HttpException || e.code() !in 500..599)) throw e
+                kotlinx.coroutines.delay(450)
+                repo.institutionalEvents()
+            }
+            return@section { it.copy(institutionalEvents = rows) }
+        } }
+        launch { section("programas") {
+            val rows = repo.academicPrograms()
+            return@section { it.copy(programs = rows) }
+        } }
+        if (profile.programId != null) launch { section("fechas del programa") {
+            val rows = repo.calendar()
+            return@section { it.copy(calendar = rows) }
+        } }
+        Unit
+    }
+
     private suspend fun refreshLists() {
+        val profile = mutable.value.profile ?: return
+        if (profile.role in setOf("COORDINATOR", "ADMIN")) {
+            refreshManagement(profile)
+            return
+        }
         val milestones=repo.milestones()
         val programs=repo.academicPrograms()
         val submissions=repo.submissions()
@@ -148,6 +196,22 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         repo.deleteEvent(id)
         val events = repo.institutionalEvents()
         mutable.update { it.copy(institutionalEvents = events, notice = "Evento eliminado.") }
+    }
+
+    fun editRole(person:Member, next:String) = execute {
+        val owner=mutable.value.profile ?: return@execute
+        require(owner.role=="ADMIN" && owner.id!=person.id)
+        repo.changeRole(person,next)
+        mutable.update { it.copy(notice="Rol actualizado. La persona debe volver a iniciar sesión.") }
+        refreshLists()
+    }
+
+    fun saveQuestion(q:Question, done:()->Unit) = execute {
+        require(mutable.value.profile?.role=="ADMIN")
+        repo.writeFaq(q)
+        done()
+        mutable.update { it.copy(notice=if(q.active) "Pregunta publicada." else "Pregunta archivada.") }
+        refreshLists()
     }
 
     fun signOut() {

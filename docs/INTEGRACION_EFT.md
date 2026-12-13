@@ -11,7 +11,7 @@ Aplicar las migraciones en orden en una instancia de ensayo. El trigger new_auth
 - POST /auth/v1/token, /signup, /recover y /verify bajo /auth/v1. PUT /auth/v1/user actualiza la contraseña tras verificar el código.
 - Bajo /rest/v1 se consultan profiles, academic_programs, milestones, submissions, faq_entries, academic_calendar, institutional_calendar_events, submission_files y reviews. PATCH profiles modifica el nombre. POST rpc/set_my_submission y rpc/submit_review actualizan avances y revisiones.
 - Archivos privados mediante /storage/v1/object/evidence y /storage/v1/object/authenticated/evidence. La sesión se cifra mediante Android Keystore. La preferencia de tema es local.
-- Feriados por Retrofit en GET https://nagerholidays.com/api/v4/Holidays/CL/{year} con cliente separado.
+- Feriados por Retrofit en GET https://date.nager.at/api/v3/PublicHolidays/{year}/CL (nombre en español mediante localName) con cliente separado.
 
 ## Calendario Spring Boot
 
@@ -25,3 +25,11 @@ Para conectar Android, exponer el servicio con HTTPS de confianza bajo control d
 ## Pruebas
 
 Desde la raíz ejecutar gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease. En backend ejecutar mvn test con Java 17. Las pruebas locales cubren reglas de acceso, roles, fechas y feriados. Quedan pendientes la verificación integrada con usuarios de ensayo, los permisos de cámara y la meta de cobertura de la lógica.
+
+## Paneles de gestión
+
+Aplicar 20261213130000_management_panels.sql después de la migración de roles. La aplicación usa las funciones POST /rest/v1/rpc/eft_dashboard, eft_change_role y eft_manage_faq con la sesión de Supabase. El calendario mantiene su conexión independiente.
+
+Coordinación puede consultar estudiantes, docentes y el estado de cada hito desde Seguimiento. El porcentaje refleja los hitos aprobados sobre todos los hitos de los programas asignados, incluidos los que aún no tienen envío. Administración puede buscar perfiles y cambiar el rol de otra cuenta. Los cambios no reasignan tutorías. Las FAQ pueden crearse, editarse, archivarse y restaurarse. Los eventos documentales siguen protegidos.
+
+Probar permisos con supabase/tests/eft_panels.sql en una base aislada. La prueba revierte sus cambios. Usar cuentas de ensayo para la demostración y evitar modificar perfiles reales.
