@@ -5,6 +5,10 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ManagedCalendarTest {
+    @Test fun allInvalidFieldsAreReportedTogether() {
+        assertEquals(setOf("title","start","end","note"),eventErrors(" ","2026-02-29","", "a".repeat(501)).keys)
+        assertEquals(setOf("end"),eventErrors("Clase","2027-01-01","2026-12-31","").keys)
+    }
     @Test
     fun normalizesFieldsAndDerivesYearFromStart() {
         assertEquals(

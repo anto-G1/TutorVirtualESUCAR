@@ -1,6 +1,8 @@
 package cl.duoc.tutorvirtual.cloud
 
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -76,12 +78,14 @@ private fun LoginPage(loading:Boolean, error:String?, submit:(Access,String,Stri
     var mode by rememberSaveable { mutableStateOf(Access.LOGIN) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var repeatPassword by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var notice by rememberSaveable { mutableStateOf("") }
     var attempted by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
     fun change(next:Access) {
         mode=next
+        repeatPassword=""
         password=""
         code=""
         attempted=false
@@ -90,36 +94,46 @@ private fun LoginPage(loading:Boolean, error:String?, submit:(Access,String,Stri
     }
     val badEmail = !AccessRules.email(email)
     val badPass = !AccessRules.password(mode,password)
-    val badCode = mode==Access.RESET && !AccessRules.code(code)
+    val verifying=mode==Access.RESET || mode==Access.CONFIRM
+    val creating=mode==Access.REGISTER || mode==Access.RESET
+    val mismatch=creating && repeatPassword!=password
+    val badCode=verifying && verificationFields(code,email,if(mode==Access.RESET) "recovery" else "signup",BuildSettings.url)==null
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),contentAlignment=Alignment.Center) {
-        Card(Modifier.widthIn(max=480.dp).fillMaxWidth(),shape=RoundedCornerShape(24.dp)) {
+        Card(Modifier.widthIn(max=480.dp).fillMaxWidth().animateContentSize(),shape=RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Text("TUTOR VIRTUAL  /  ESUCAR",style=MaterialTheme.typography.labelMedium,color=accentText())
                 Text(if(mode==Access.LOGIN) "Tu trabajo, en orden." else mode.label,style=MaterialTheme.typography.headlineMedium)
                 if(mode==Access.REGISTER) Text("Usa tu correo institucional. El registro crea un perfil de estudiante.")
-                if(mode==Access.RECOVER) Text("Solicita un código de recuperación por correo.")
-                if(notice.isNotEmpty()) Text(notice)
+                if(mode==Access.RECOVER) Text("Cuando llegue el correo, mantén pulsado el botón y elige Copiar enlace. No lo abras. Vuelve aquí y pega el enlace.")
+                AnimatedVisibility(notice.isNotEmpty()) { Text(notice) }
+                if(verifying) Text("No abras el botón del correo. Mantén pulsado, elige Copiar enlace y pégalo aquí. También puedes usar el código. Si ya abriste el enlace, solicita otro.")
                 OutlinedTextField(email,{email=it.trim()},label={Text("Correo electrónico")},singleLine=true,
-                    enabled=!loading && mode!=Access.RESET,modifier=Modifier.fillMaxWidth(),
+                    enabled=!loading,modifier=Modifier.fillMaxWidth(),
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),isError=attempted && badEmail,
                     supportingText={if(attempted && badEmail) Text("⚠ Ingresa un correo válido.")})
-                if(mode==Access.RESET) OutlinedTextField(code,{code=it.trim()},label={Text("Código del correo")},
+                if(verifying) OutlinedTextField(code,{code=it.trim()},label={Text("Código o enlace del correo")},visualTransformation=PasswordVisualTransformation(),
                     enabled=!loading,singleLine=true,modifier=Modifier.fillMaxWidth(),isError=attempted && badCode,
-                    supportingText={if(attempted && badCode) Text("⚠ Revisa los dígitos del código.")})
-                if(mode!=Access.RECOVER) OutlinedTextField(password,{password=it},label={Text(if(mode==Access.RESET) "Nueva contraseña" else "Contraseña")},
+                    supportingText={if(attempted && badCode) Text("⚠ Revisa el código o el enlace.")})
+                if(mode!=Access.RECOVER && mode!=Access.CONFIRM) OutlinedTextField(password,{password=it},label={Text(if(mode==Access.RESET) "Nueva contraseña" else "Contraseña")},
                     visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
                     singleLine=true,enabled=!loading,modifier=Modifier.fillMaxWidth(),isError=attempted && badPass,
                     supportingText={if(attempted && badPass) Text(if(mode==Access.LOGIN) "⚠ Ingresa tu contraseña." else "⚠ Usa al menos 8 caracteres.")})
-                if(sent && error!=null) Text(error,color=MaterialTheme.colorScheme.error)
+                if(creating) OutlinedTextField(repeatPassword,{repeatPassword=it},label={Text("Repite la contraseña")},
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+                    visualTransformation=PasswordVisualTransformation(),singleLine=true,enabled=!loading,
+                    modifier=Modifier.fillMaxWidth(),isError=attempted && mismatch,
+                    supportingText={if(attempted && mismatch) Text("⚠ Las contraseñas no coinciden.")})
+                AnimatedVisibility(sent && error!=null) { Text(error.orEmpty(),color=MaterialTheme.colorScheme.error) }
                 Button(onClick={
                     attempted=true
-                    if(!badEmail && !badPass && !badCode) {
+                    if(!badEmail && !badPass && !badCode && !mismatch) {
                         sent=true
                         submit(mode,email,password,code) { previous ->
-                            change(if(previous==Access.RECOVER) Access.RESET else Access.LOGIN)
+                            change(when(previous) { Access.RECOVER -> Access.RESET; Access.REGISTER -> Access.CONFIRM; else -> Access.LOGIN })
                             notice=when(previous) {
-                                Access.REGISTER -> "Revisa tu correo para confirmar la cuenta antes de ingresar."
-                                Access.RECOVER -> "Si la cuenta existe, revisa tu correo e ingresa el código."
+                                Access.REGISTER -> "Revisa tu correo. Si ya confirmaste tu cuenta, vuelve a iniciar sesión."
+                                Access.CONFIRM -> "Cuenta confirmada. Inicia sesión."
+                                Access.RECOVER -> "Si la cuenta existe, revisa tu correo."
                                 else -> "Contraseña actualizada. Inicia sesión."
                             }
                         }
@@ -129,6 +143,8 @@ private fun LoginPage(loading:Boolean, error:String?, submit:(Access,String,Stri
                 }
                 if(mode==Access.LOGIN) {
                     TextButton({change(Access.REGISTER)},enabled=!loading){Text("Crear cuenta")}
+                    TextButton({change(Access.CONFIRM)},enabled=!loading){Text("Ya tengo el correo de confirmación")}
+                    TextButton({change(Access.RESET)},enabled=!loading){Text("Ya tengo el correo de recuperación")}
                     TextButton({change(Access.RECOVER)},enabled=!loading){Text("Olvidé mi contraseña")}
                 } else TextButton({change(Access.LOGIN)},enabled=!loading){Text("Volver al inicio de sesión")}
             }
@@ -156,7 +172,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
         @Composable
         fun contentArea() {
             Column(Modifier.fillMaxSize()) {
-                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                AnimatedVisibility(state.loading) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if (state.error != null) MessageBanner(state.error, true)
                 if (state.notice != null) MessageBanner(state.notice, false)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -495,6 +511,7 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
                             value=comments[submission.id].orEmpty(),
                             onValueChange={comments=comments+(submission.id to it.take(2000))},
                             label={Text("Observaciones para el estudiante")},
+                            supportingText={Text("${comments[submission.id].orEmpty().length}/2000")},
                             modifier=Modifier.fillMaxWidth(),minLines=2
                         )
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -518,6 +535,7 @@ private fun TeacherPage(state:EsucarUiState,vm:EsucarViewModel) {
 private fun ProfilePage(profile:Profile,programs:List<AcademicProgram>,vm:EsucarViewModel,appearance:AppearancePreference) {
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { IntroSection("Cuenta académica","Mi perfil","Tu rol se determina mediante autorización del servidor.") }
+        item { PasswordEditor(vm) }
         item { DetailCard("Nombre",profile.displayName.takeUnless { it.isBlank() || it.equals("Usuario",ignoreCase=true) } ?: "Nombre pendiente de actualización") }
         item {
             var name by rememberSaveable(profile.id, profile.displayName) { mutableStateOf(profile.displayName) }
@@ -525,6 +543,8 @@ private fun ProfilePage(profile:Profile,programs:List<AcademicProgram>,vm:Esucar
                 value = name,
                 onValueChange = { name = it },
                 label = { Text("Nombre visible") },
+                    isError = name.trim().length !in 1..100,
+                    supportingText={Text(if(name.trim().length !in 1..100) "⚠ Ingresa entre 1 y 100 caracteres." else "${name.trim().length}/100")},
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -832,3 +852,32 @@ private fun CalendarItemCard(
 
 private val esucarDateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-CL"))
 private fun formatEsucarDate(iso: String): String = runCatching { LocalDate.parse(iso).format(esucarDateFormat) }.getOrDefault(iso)
+
+@Composable
+private fun PasswordEditor(vm:EsucarViewModel) {
+    val ui by vm.state.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    var tried by remember { mutableStateOf(false) }
+    fun close() { first="";second="";tried=false;open=false }
+    OutlinedButton({open=true},enabled=!ui.loading) { Text("Cambiar contraseña") }
+    if(!open) return
+    val short=!AccessRules.password(Access.RESET,first)
+    val mismatch=first!=second
+    AlertDialog(onDismissRequest={if(!ui.loading) close()},title={Text("Cambiar contraseña")},
+        text={Column(Modifier.verticalScroll(rememberScrollState()).animateContentSize()) {
+            Text("Elige una contraseña nueva de al menos 8 caracteres.")
+            OutlinedTextField(first,{first=it},label={Text("Nueva contraseña")},
+                visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+                enabled=!ui.loading,singleLine=true,isError=first.isNotEmpty() && short,
+                supportingText={if(first.isNotEmpty() && short) Text("⚠ Mínimo 8 caracteres.")})
+            OutlinedTextField(second,{second=it},label={Text("Repite la contraseña")},
+                visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),
+                enabled=!ui.loading,singleLine=true,isError=second.isNotEmpty() && mismatch,
+                supportingText={if(second.isNotEmpty() && mismatch) Text("⚠ Las contraseñas no coinciden.")})
+            if(tried && ui.error!=null) Text(ui.error.orEmpty(),color=MaterialTheme.colorScheme.error)
+        }},
+        confirmButton={Button({tried=true;vm.changePassword(first,second){close()}},enabled=!short&&!mismatch&&!ui.loading){Text("Guardar contraseña")}},
+        dismissButton={TextButton({close()},enabled=!ui.loading){Text("Cancelar")}})
+}

@@ -1,4 +1,4 @@
-# Integración EFT 1.1
+# Integración EFT 1.2
 
 Esta rama mantiene el identificador cl.duoc.tutorvirtual. La edición de evaluación independiente utiliza cl.duoc.tutorvirtual.eft y se instala por separado. Para actualizar una instalación 1.0 se requiere la clave de firma original.
 
@@ -6,7 +6,7 @@ Esta rama mantiene el identificador cl.duoc.tutorvirtual. La edición de evaluac
 
 Abrir la raíz en Android Studio con SDK 36. Configurar local.properties (excluido del paquete) con sdk.dir, SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY de un entorno de ensayo. Usar exclusivamente la clave pública. Ejecutar gradlew.bat :app:assembleDebug. Android 8 o superior.
 
-Aplicar las migraciones en orden en una instancia de ensayo. El trigger new_auth_profile asigna STUDENT. Los demás perfiles se asignan desde administración autorizada. Para recuperar contraseña se necesita correo habilitado y una plantilla de recuperación que incluya el código {{ .Token }}. Verificar registro, confirmación, recuperación y políticas de acceso con cuentas sintéticas.
+Aplicar las migraciones en orden en una instancia de ensayo. El trigger new_auth_profile asigna STUDENT. Los demás perfiles se asignan desde administración autorizada. Se requiere envío de correo habilitado. La app acepta un código de la plantilla {{ .Token }} o el enlace original de Supabase para el proyecto. Verificar registro, confirmación, recuperación y políticas de acceso con cuentas sintéticas.
 
 - POST /auth/v1/token, /signup, /recover y /verify bajo /auth/v1. PUT /auth/v1/user actualiza la contraseña tras verificar el código.
 - Bajo /rest/v1 se consultan profiles, academic_programs, milestones, submissions, faq_entries, academic_calendar, institutional_calendar_events, submission_files y reviews. PATCH profiles modifica el nombre. POST rpc/set_my_submission y rpc/submit_review actualizan avances y revisiones.
@@ -24,7 +24,7 @@ Para conectar Android, exponer el servicio con HTTPS de confianza bajo control d
 
 ## Pruebas
 
-Desde la raíz ejecutar gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease. En backend ejecutar mvn test con Java 17. Las pruebas locales cubren reglas de acceso, roles, fechas y feriados. Quedan pendientes la verificación integrada con usuarios de ensayo, los permisos de cámara y la meta de cobertura de la lógica.
+Desde la raíz ejecutar gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease. En backend ejecutar mvn test con Java 17. Las pruebas locales cubren reglas de acceso, roles, fechas y feriados. Ver [resultados y alcance de las pruebas](GUIA_EFT_1_2.md).
 
 ## Paneles de gestión
 

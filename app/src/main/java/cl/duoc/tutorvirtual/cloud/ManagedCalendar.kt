@@ -1,30 +1,36 @@
 package cl.duoc.tutorvirtual.cloud
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
+
 
 internal const val MANAGED_EVENT_SOURCE = "Gestión ESUCAR"
 
 internal fun institutionalEventFields(title: String, start: String, end: String, note: String): Map<String, Any> {
-    val clean = title.trim()
-    require(clean.length in 1..120) { "El título debe tener entre 1 y 120 caracteres." }
-    require(note.trim().length <= 500) { "La nota admite hasta 500 caracteres." }
-    val dates = try {
-        LocalDate.parse(start.trim()) to LocalDate.parse(end.trim())
-    } catch (_: DateTimeParseException) {
-        throw IllegalArgumentException("Ingresa las fechas en formato AAAA-MM-DD.")
-    }
-    require(dates.second >= dates.first) { "La fecha final debe ser igual o posterior a la inicial." }
-    return mapOf("title" to clean, "starts_on" to dates.first.toString(),
-        "ends_on" to dates.second.toString(), "note" to note.trim(), "academic_year" to dates.first.year)
+    val errors=eventErrors(title,start,end,note)
+    require(errors.isEmpty()) { errors.values.first() }
+    val from=LocalDate.parse(start.trim())
+    return mapOf("title" to title.trim(),"starts_on" to from.toString(),"ends_on" to end.trim(),
+        "note" to note.trim(),"academic_year" to from.year)
 }
 
+internal fun eventErrors(title:String,start:String,end:String,note:String):Map<String,String> = buildMap {
+    if(title.trim().length !in 1..120) put("title","Ingresa un título de 1 a 120 caracteres.")
+    if(note.trim().length>500) put("note","Máximo 500 caracteres.")
+    val from=runCatching {LocalDate.parse(start.trim())}.getOrNull()
+    val until=runCatching {LocalDate.parse(end.trim())}.getOrNull()
+    if(from==null) put("start","Usa una fecha válida, por ejemplo 2026-12-15.")
+    if(until==null) put("end","Usa el formato AAAA-MM-DD.")
+    else if(from!=null && until<from) put("end","El fin no puede ser anterior al inicio.")
+}
 @Composable
 internal fun ManagedCalendar(state: EsucarUiState, events: List<InstitutionalEvent>, vm: EsucarViewModel) {
     val admin = state.profile?.role == "ADMIN"
@@ -81,29 +87,26 @@ private fun EventEditor(event: InstitutionalEvent?, onClose: () -> Unit,
     var start by rememberSaveable(event?.id) { mutableStateOf(event?.startsOn.orEmpty()) }
     var end by rememberSaveable(event?.id) { mutableStateOf(event?.endsOn.orEmpty()) }
     var note by rememberSaveable(event?.id) { mutableStateOf(event?.note.orEmpty()) }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(if (event == null) "Crear evento" else "Editar evento") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
-                OutlinedTextField(start, { start = it }, label = { Text("Inicio (AAAA-MM-DD)") }, singleLine = true)
-                OutlinedTextField(end, { end = it }, label = { Text("Fin (AAAA-MM-DD)") }, singleLine = true)
-                OutlinedTextField(note, { note = it }, label = { Text("Nota") })
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                try {
-                    institutionalEventFields(title, start, end, note)
-                    onSave(title, start, end, note)
-                } catch (invalid: IllegalArgumentException) {
-                    error = invalid.message
+    var attempted by rememberSaveable { mutableStateOf(false) }
+    val errors=if(attempted) eventErrors(title,start,end,note) else emptyMap()
+    AlertDialog(onDismissRequest=onClose,title={Text(if(event==null) "Crear evento" else "Editar evento")},
+        text={
+            Column(Modifier.verticalScroll(rememberScrollState()).animateContentSize(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                @Composable fun field(key:String,label:String,value:String,change:(String)->Unit) {
+                    OutlinedTextField(value,change,label={Text(label)},singleLine=key!="note",
+                        isError=key in errors,modifier=Modifier.fillMaxWidth(),
+                        supportingText={
+                            if(key in errors) Text("⚠ "+errors[key])
+                            else if(key=="note") Text("${note.trim().length}/500")
+                        })
                 }
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } }
-    )
+                field("title","Título",title){title=it}
+                field("start","Inicio (AAAA-MM-DD)",start){start=it}
+                field("end","Fin (AAAA-MM-DD)",end){end=it}
+                field("note","Nota",note){note=it}
+            }
+        },confirmButton={Button({
+            attempted=true
+            if(eventErrors(title,start,end,note).isEmpty()) onSave(title,start,end,note)
+        }){Text("Guardar")}},dismissButton={TextButton(onClose){Text("Cancelar")}})
 }

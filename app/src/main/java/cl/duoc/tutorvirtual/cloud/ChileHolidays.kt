@@ -52,13 +52,12 @@ internal data class ChileHolidayState(
     val holidays: List<ChileHoliday> = emptyList()
 )
 
-internal class ChileHolidayViewModel : ViewModel() {
-    private val api = Retrofit.Builder()
+internal class ChileHolidayViewModel(private val api:ChileHolidayApi = Retrofit.Builder()
         .baseUrl("https://date.nager.at/")
         .client(OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build())
         .addConverterFactory(GsonConverterFactory.create())
         .build()
-        .create(ChileHolidayApi::class.java)
+        .create(ChileHolidayApi::class.java)) : ViewModel() {
 
     val year = LocalDate.now(ZoneId.of("America/Santiago")).year
     private val mutable = MutableStateFlow(ChileHolidayState())
