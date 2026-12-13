@@ -142,8 +142,8 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var milestoneId by rememberSaveable { mutableLongStateOf(-1L) }
     val portal = Portal.forRole(profile.role)
-    val labels = listOf("Inicio", if (teacher) "Revisiones" else "Hitos", "FAQ", "Calendario", "Perfil")
-    val icons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.HelpOutline, Icons.Filled.DateRange, Icons.Filled.Person)
+    val labels = listOf("Inicio", if (teacher) "Revisiones" else "Hitos", "FAQ", "Calendario", "Perfil", "Inicio", if (profile.role=="ADMIN") "Usuarios" else "Seguimiento")
+    val icons = listOf(Icons.Filled.Home, Icons.Filled.List, Icons.Filled.HelpOutline, Icons.Filled.DateRange, Icons.Filled.Person, Icons.Filled.Home, Icons.Filled.List)
     val tabs = portal.routes.map { labels[it] }
     val navIcons = portal.routes.map { icons[it] }
     val select: (Int) -> Unit = { index ->
@@ -187,7 +187,9 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                                     else StudentDetailPage(current,state,vm,onBack={milestoneId=-1L})
                                 }
                             }
-                            2 -> FaqRemotePage(state)
+                            5 -> DashboardPage(state, select)
+                            6 -> PeoplePage(state, vm)
+                            2 -> if (profile.role=="ADMIN") QuestionManager(state,vm) else FaqRemotePage(state)
                             3 -> CalendarRemotePage(state, vm)
                             else -> ProfilePage(profile,state.programs,vm,appearance)
                         }
@@ -626,7 +628,9 @@ private fun FaqRemotePage(state: EsucarUiState) {
                 )
             }
         }
-        if (state.faq.isEmpty()) {
+        if (state.faq.isEmpty() && (state.loading || state.error != null)) {
+            item { Text(if (state.loading) "Consultando preguntas…" else "Pulsa Actualizar para volver a consultar las preguntas.") }
+        } else if (state.faq.isEmpty()) {
             item { DetailCard("Sin preguntas publicadas",
                 "La guía aparecerá aquí cuando sus preguntas y respuestas estén disponibles en Supabase.") }
         } else if (results.isEmpty()) {
@@ -669,6 +673,8 @@ private fun CalendarRemotePage(state: EsucarUiState, vm: EsucarViewModel) {
     val holidayVm: ChileHolidayViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val holidays by holidayVm.state.collectAsState()
     val programId = state.profile?.programId
+    val management = state.profile?.role in setOf("COORDINATOR", "ADMIN")
+    val managed = state.institutionalEvents.filter { it.sourceDocument == MANAGED_EVENT_SOURCE }
     val programDates = state.calendar.filter { programId != null && it.programId == programId }
     val generalDates = state.institutionalEvents.filter { it.academicYear == 2026 && it.sourceDocument != MANAGED_EVENT_SOURCE }
 
@@ -680,36 +686,43 @@ private fun CalendarRemotePage(state: EsucarUiState, vm: EsucarViewModel) {
         item {
             IntroSection(
                 "Planificación", "Calendario académico",
-                "Consulta los hitos de tu programa y las actividades institucionales publicadas."
+                when (state.profile?.role) {
+                    "ADMIN" -> "Puedes crear, editar y eliminar eventos de gestión."
+                    "COORDINATOR" -> "Puedes crear y editar eventos de gestión. Solo Administración puede eliminarlos."
+                    else -> "Consulta los hitos de tu programa y las actividades institucionales publicadas."
+                }
             )
         }
-        item {
-            Text(
-                "Fechas sujetas a modificaciones por la Escuela. Confirma cualquier entrega con tu profesor guía.",
-                style=MaterialTheme.typography.bodyMedium,
-                color=MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        item {
-            Text("Mi programa", style=MaterialTheme.typography.titleLarge)
-        }
-        if (programDates.isEmpty()) {
+        if (management) item { ManagedCalendar(state, managed, vm) }
+        if (!management || programId != null) {
             item {
-                DetailCard(
-                    "Sin fechas particulares confirmadas",
-                    "No existen fechas cargadas para este programa. Esto no significa que no haya entregas pendientes."
+                Text(
+                    "Fechas sujetas a modificaciones por la Escuela. Confirma cualquier entrega con tu profesor guía.",
+                    style=MaterialTheme.typography.bodyMedium,
+                    color=MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        } else {
-            items(programDates, key = { "program_${it.id}" }) { event ->
-                CalendarItemCard(
-                    title=event.title, start=event.startsOn, end=event.endsOn,
-                    note=event.note,
-                    source=event.sourceDocument
-                )
+            item {
+                Text("Mi programa", style=MaterialTheme.typography.titleLarge)
             }
-        }
+            if (programDates.isEmpty()) {
+                item {
+                    DetailCard(
+                        "Sin fechas particulares confirmadas",
+                        "No existen fechas cargadas para este programa. Esto no significa que no haya entregas pendientes."
+                    )
+                }
+            } else {
+                items(programDates, key = { "program_${it.id}" }) { event ->
+                    CalendarItemCard(
+                        title=event.title, start=event.startsOn, end=event.endsOn,
+                        note=event.note,
+                        source=event.sourceDocument
+                    )
+                }
+            }
 
+        }
         item { Spacer(Modifier.height(8.dp)) }
         item {
             Text("Actividades institucionales · 2026",
@@ -722,7 +735,9 @@ private fun CalendarRemotePage(state: EsucarUiState, vm: EsucarViewModel) {
                 style=MaterialTheme.typography.bodySmall
             )
         }
-        if (generalDates.isEmpty()) {
+        if (generalDates.isEmpty() && (state.loading || state.error != null)) {
+            item { Text(if (state.loading) "Consultando calendario…" else "Pulsa Actualizar para volver a consultar las actividades.") }
+        } else if (generalDates.isEmpty()) {
             item {
                 Card(
                     shape=RoundedCornerShape(22.dp),
@@ -762,10 +777,7 @@ private fun CalendarRemotePage(state: EsucarUiState, vm: EsucarViewModel) {
                 )
             }
         }
-        val managed = state.institutionalEvents.filter { it.sourceDocument == MANAGED_EVENT_SOURCE }
-        if (managed.isNotEmpty() || state.profile?.role in setOf("COORDINATOR", "ADMIN")) {
-            item { ManagedCalendar(state, managed, vm) }
-        }
+        if (!management && managed.isNotEmpty()) item { ManagedCalendar(state, managed, vm) }
         item {
             Text("Feriados nacionales · ${holidayVm.year}", style = MaterialTheme.typography.titleLarge)
         }

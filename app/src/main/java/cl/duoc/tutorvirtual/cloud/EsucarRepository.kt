@@ -35,6 +35,18 @@ class EsucarRepository(context: Context) {
         }
     }
 
+    suspend fun dashboard() = authorized { api.dashboard(publicKey,it,emptyMap()) }
+    suspend fun changeRole(person: Member, next: String) {
+        require(next in roles && next != person.role)
+        check(authorized { api.changeRole(publicKey,it,mapOf("target" to person.id,
+            "previous_role" to person.role,"new_role" to next)) })
+    }
+    suspend fun writeFaq(q: Question) {
+        require(q.valid()) { "Revisa el capítulo, la pregunta y la respuesta." }
+        check(authorized { api.writeFaq(publicKey,it,mapOf("entry_id" to q.id,"section_name" to q.chapter.trim(),
+            "prompt_text" to q.question.trim(),"response_text" to q.answer.trim(),"published" to q.active)) })
+    }
+
     fun hasSession() = session.load() != null
     fun clearSession() = session.clear()
 

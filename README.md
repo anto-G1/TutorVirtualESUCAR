@@ -60,7 +60,15 @@ Ver [Expediente de entrega candidata](docs/ENTREGA_CANDIDATA_1_0.md) y [Notas de
 - Hay advertencias de seguridad de Supabase aún por revisar antes de uso institucional; la suite de ensayo no constituye una auditoría de producción.
 - No está autorizada ni garantizada la difusión pública del escudo/identidad de la Escuela.
 
-## APK de evaluación
+## Paneles de Coordinación y Administración
+
+[APK USB con paneles](entregables/eft/ESUCAR-USB.apk) · [Configuración y permisos](docs/INTEGRACION_EFT.md)
+
+La versión de demostración cl.duoc.tutorvirtual.usb requiere el túnel USB y el servicio HTTPS local de la demostración en el puerto 18443 para gestionar el calendario. El certificado de confianza es específico del equipo de prueba. Para otros equipos, compilar el código fuente con la configuración indicada en la guía.
+
+SHA-256 de ESUCAR-USB.apk: 406BD2BB3F846C19ACA313505ACEC6C8A1B2B6C673B389B690EC56547D1B25B0
+
+## APK de evaluación anterior a los paneles
 
 [Descargar ESUCAR EFT 1.1](entregables/eft/ESUCAR-EFT-1.1.apk). Esta edición firmada se instala en paralelo con la 1.0. Usa el identificador cl.duoc.tutorvirtual.eft y conexión directa a Supabase. La rama conserva cl.duoc.tutorvirtual al compilar. La clave de evaluación eft.jks se mantiene fuera de Git en work/firma del entorno de preparación.
 

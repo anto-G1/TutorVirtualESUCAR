@@ -10,11 +10,11 @@ class PortalTest {
     @Test fun teacherRetainsReviewTab() {
         assertEquals(1, Portal.forRole("TEACHER").route(1))
     }
-    @Test fun managersStartOnCalendarWithoutStudentWork() {
+    @Test fun managersStartOnDashboardWithoutStudentWork() {
         for (role in listOf("ADMIN", "COORDINATOR")) {
             val portal = Portal.forRole(role)
-            assertEquals(listOf(3,2,4), portal.routes)
-            assertEquals(3, portal.route(99))
+            assertEquals(listOf(5,6,3,2,4), portal.routes)
+            assertEquals(5, portal.route(99))
         }
     }
     @Test fun unknownRoleOnlyShowsProfile() {

@@ -19,10 +19,10 @@ import java.util.concurrent.TimeUnit
 
 internal data class HolidayResponse(
     @SerializedName("date") val date: String?,
-    @SerializedName("name") val name: String?,
+    @SerializedName("localName") val localName: String?,
     @SerializedName("countryCode") val countryCode: String?,
-    @SerializedName("nationalHoliday") val national: Boolean?,
-    @SerializedName("holidayTypes") val types: List<String>?
+    @SerializedName("global") val national: Boolean?,
+    @SerializedName("types") val types: List<String>?
 )
 
 internal data class ChileHoliday(val date: LocalDate, val name: String)
@@ -32,7 +32,7 @@ internal fun nationalChileHolidays(year: Int, rows: List<HolidayResponse>): List
         if (row.countryCode != "CL" || row.national != true || "Public" !in row.types.orEmpty()) {
             return@mapNotNull null
         }
-        val label = row.name?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val label = row.localName?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         val date = try {
             LocalDate.parse(row.date ?: return@mapNotNull null)
         } catch (_: DateTimeParseException) {
@@ -42,7 +42,7 @@ internal fun nationalChileHolidays(year: Int, rows: List<HolidayResponse>): List
     }.distinct().sortedBy { it.date }
 
 internal interface ChileHolidayApi {
-    @GET("api/v4/Holidays/CL/{year}")
+    @GET("api/v3/PublicHolidays/{year}/CL")
     suspend fun holidays(@Path("year") year: Int): List<HolidayResponse>
 }
 
@@ -54,7 +54,7 @@ internal data class ChileHolidayState(
 
 internal class ChileHolidayViewModel : ViewModel() {
     private val api = Retrofit.Builder()
-        .baseUrl("https://nagerholidays.com/")
+        .baseUrl("https://date.nager.at/")
         .client(OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build())
         .addConverterFactory(GsonConverterFactory.create())
         .build()
