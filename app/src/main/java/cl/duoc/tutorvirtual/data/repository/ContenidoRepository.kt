@@ -8,31 +8,31 @@ import cl.duoc.tutorvirtual.data.remote.ContenidoApiService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class ContenidoRepository(
-    private val context: Context,
-    private val api: ContenidoApiService
+class ContenidoRepository internal constructor(
+    private val api: ContenidoApiService,
+    private val read: ()->ContenidoRemoto,
+    private val write: (ContenidoRemoto)->Unit
 ) {
-
+    constructor(context:Context,api:ContenidoApiService):this(api,
+        {ContenidoLocalDataSource.obtenerContenido(context)},
+        {ContenidoLocalDataSource.guardarContenido(context,it)})
     suspend fun sincronizar(): Result<ContenidoRemoto> =
         withContext(Dispatchers.IO) {
             try {
                 val remoto = api.obtenerContenido(System.currentTimeMillis())
-                val local = ContenidoLocalDataSource.obtenerContenido(context)
+                val local = read()
 
 
                 if (
                     remoto.version > local.version ||
                     (remoto.version == local.version && remoto != local)
                 ) {
-                    ContenidoLocalDataSource.guardarContenido(
-                        context,
-                        remoto
-                    )
+                    write(remoto)
                 }
 
 
                 Result.success(
-                    ContenidoLocalDataSource.obtenerContenido(context)
+                    read()
                 )
             } catch (e: Exception) {
                 Result.failure(e)
@@ -41,6 +41,6 @@ class ContenidoRepository(
 
     suspend fun obtenerLocal(): ContenidoRemoto =
         withContext(Dispatchers.IO) {
-            ContenidoLocalDataSource.obtenerContenido(context)
+            read()
         }
 }

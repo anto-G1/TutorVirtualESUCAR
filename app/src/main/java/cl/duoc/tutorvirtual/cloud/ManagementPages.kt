@@ -1,6 +1,8 @@
 package cl.duoc.tutorvirtual.cloud
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +16,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 private fun ManagementCard(content:@Composable ColumnScope.()->Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+        Column(Modifier.animateContentSize().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
 
@@ -41,7 +43,8 @@ internal fun DashboardPage(state:EsucarUiState,select:(Int)->Unit) {
             ManagementCard {
                 Text("Hitos aprobados",style=MaterialTheme.typography.titleMedium)
                 Text(if(steps.isEmpty()) "Sin hitos asignados" else "${steps.percent()} %",style=MaterialTheme.typography.headlineLarge)
-                LinearProgressIndicator(progress={steps.percent()/100f},modifier=Modifier.fillMaxWidth())
+                val progress by animateFloatAsState(steps.percent()/100f,label="Avance de hitos")
+                LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
                 Text("${steps.approved()} de ${steps.size} hitos de los programas asignados")
                 stages.forEach { (key,label) ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -110,7 +113,8 @@ internal fun PeoplePage(state:EsucarUiState,vm:EsucarViewModel) {
                     val steps=member.steps
                     if(steps.isNotEmpty()) {
                         Text("${steps.approved()} de ${steps.size} aprobados · ${steps.size-steps.approved()} pendientes")
-                        LinearProgressIndicator(progress={steps.percent()/100f},modifier=Modifier.fillMaxWidth())
+                        val progress by animateFloatAsState(steps.percent()/100f,label="Avance de hitos")
+                LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
                         TextButton({expanded=if(expanded==member.id) "" else member.id}) {
                             Text(if(expanded==member.id) "Ocultar hitos" else "Ver avance por hito")
                         }

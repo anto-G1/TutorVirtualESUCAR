@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="6" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-13T12:41:38" hostname="localhost">
+  <testsuite name="cl.duoc.tutorvirtual.DeviceTest" tests="5" failures="0" errors="0" skipped="0" time="0.121" timestamp="2026-12-13T12:41:38" hostname="localhost">
+    <properties>
+      <property name="device" value="Lenovo-QA" />
+    </properties>
+    <testcase name="privatePdfViaProvider" classname="cl.duoc.tutorvirtual.DeviceTest" time="0.001" />
+    <testcase name="preferencesSurviveRecreation" classname="cl.duoc.tutorvirtual.DeviceTest" time="0.000" />
+    <testcase name="encryptedSessionRoundTripAndLogout" classname="cl.duoc.tutorvirtual.DeviceTest" time="0.106" />
+    <testcase name="documentChooserAcceptsSupportedTypes" classname="cl.duoc.tutorvirtual.DeviceTest" time="0.005" />
+    <testcase name="cameraDestinationAndCancel" classname="cl.duoc.tutorvirtual.DeviceTest" time="0.009" />
+  </testsuite>
+  <testsuite name="cl.duoc.tutorvirtual.ExampleInstrumentedTest" tests="1" failures="0" errors="0" skipped="0" time="0.010" timestamp="2026-12-13T12:41:38" hostname="localhost">
+    <properties>
+      <property name="device" value="Lenovo-QA" />
+    </properties>
+    <testcase name="useAppContext" classname="cl.duoc.tutorvirtual.ExampleInstrumentedTest" time="0.010" />
+  </testsuite>
+</testsuites>

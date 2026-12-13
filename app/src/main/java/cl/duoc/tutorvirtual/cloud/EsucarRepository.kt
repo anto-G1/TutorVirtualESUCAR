@@ -14,11 +14,15 @@ import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 
 /** La autoridad para roles, permisos y estados es el servidor, nunca Android. */
-class EsucarRepository(context: Context) {
-    private val session = SecureSession(context)
-    private val api = EsucarApiFactory.create(BuildSettings.url)
-    private val calendarService = cl.duoc.tutorvirtual.BuildConfig.CALENDAR_URL.takeIf { it.isNotBlank() }?.let { EsucarApiFactory.create(it) } ?: api
-    private val publicKey = BuildSettings.publicKey
+class EsucarRepository internal constructor(
+    private val session:SessionStore,
+    private val api:EsucarApi,
+    private val publicKey:String,
+    private val calendarService:EsucarApi=api
+) {
+    constructor(context:Context):this(SecureSession(context), EsucarApiFactory.create(BuildSettings.url),
+        BuildSettings.publicKey, EsucarApiFactory.create(
+            cl.duoc.tutorvirtual.BuildConfig.CALENDAR_URL.ifBlank { BuildSettings.url }))
     private val refreshMutex = Mutex()
 
     internal suspend fun account(mode:Access, email:String, password:String, code:String) {
@@ -26,13 +30,22 @@ class EsucarRepository(context: Context) {
         when(mode) {
             Access.REGISTER -> api.register(publicKey, Credentials(email,password))
             Access.RECOVER -> api.recover(publicKey,mapOf("email" to email))
-            Access.RESET -> {
-                require(AccessRules.code(code))
-                val auth = api.verifyCode(publicKey,mapOf("email" to email,"token" to code,"type" to "recovery"))
-                api.resetPassword(publicKey,"Bearer "+auth.accessToken,mapOf("password" to password))
+            Access.CONFIRM,Access.RESET -> {
+                val type=if(mode==Access.RESET) "recovery" else "signup"
+                val data=requireNotNull(verificationFields(code,email,type,BuildSettings.url)) {
+                    "Revisa el código o copia el enlace original del correo."
+                }
+                val auth=api.verifyCode(publicKey,data)
+                if(mode==Access.RESET) api.resetPassword(publicKey,"Bearer "+auth.accessToken,mapOf("password" to password))
             }
             Access.LOGIN -> error("Usa el inicio de sesión")
         }
+    }
+
+    internal suspend fun changePassword(password:String, confirmation:String) {
+        require(AccessRules.password(Access.RESET,password)) { "Usa al menos 8 caracteres." }
+        require(password==confirmation) { "Las contraseñas no coinciden." }
+        authorized { api.resetPassword(publicKey,it,mapOf("password" to password)) }
     }
 
     suspend fun dashboard() = authorized { api.dashboard(publicKey,it,emptyMap()) }
@@ -55,7 +68,7 @@ class EsucarRepository(context: Context) {
             System.currentTimeMillis()/1000L + tokens.expiresIn).also(session::save)
 
     suspend fun signIn(email: String,password: String): Profile {
-        require(email.contains("@") && password.isNotBlank()) { "Ingresa un correo y contraseña válidos." }
+        require(AccessRules.email(email.trim()) && password.isNotBlank()) { "Ingresa un correo y contraseña válidos." }
         val stored = persist(api.login(publicKey, credentials=Credentials(email.trim(), password)))
         return try { readProfile(stored) } catch (e: Exception) { session.clear(); throw e }
     }
@@ -126,27 +139,18 @@ class EsucarRepository(context: Context) {
             val index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if(index>=0 && cursor.moveToFirst()) cursor.getString(index) else null
         }?.take(160)?.takeIf { it.isNotBlank() } ?: "archivo.$suffix"
-        val bytes = context.contentResolver.openInputStream(source)?.use { input ->
-            val output=java.io.ByteArrayOutputStream()
-            val buffer=ByteArray(8192)
-            var total=0L
-            while(true) {
-                val count=input.read(buffer)
-                if(count < 0) break
-                total+=count
-                if(total > 10L*1024*1024) throw IllegalArgumentException("Máximo 10 MB por archivo.")
-                output.write(buffer,0,count)
-            }
-            output.toByteArray()
-        } ?: throw IOException("No fue posible abrir el archivo seleccionado.")
-        require(bytes.isNotEmpty()) { "El archivo seleccionado está vacío." }
+        val bytes = context.contentResolver.openInputStream(source)?.use { readEvidence(it) }
+            ?: throw IOException("No fue posible abrir el archivo seleccionado.")
+        submitEvidence(submission,mime,suffix,title,bytes)
+    }
 
+    internal suspend fun submitEvidence(submission:Submission,mime:String,suffix:String,title:String,bytes:ByteArray):SubmissionFile {
         val identity=validSession().uid
         require(identity==submission.studentId) { "No puedes subir un documento a otro estudiante." }
         val objectPath="$identity/${submission.id}/${UUID.randomUUID()}.$suffix"
         val body=okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime),bytes)
         authorized { bearer -> api.uploadEvidence(publicKey,bearer,path=objectPath,data=body).close() }
-        try {
+        return try {
             authorized { bearer ->
                 api.registerFile(
                     publicKey,bearer,
@@ -172,10 +176,16 @@ class EsucarRepository(context: Context) {
 
     /** Archivo privado temporal; jamás se comparte una URL pública de Storage. */
     suspend fun downloadFile(context:Context,file:SubmissionFile): Uri = withContext(Dispatchers.IO) {
+        val local=downloadTo(context.filesDir,file)
+        try { FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",local) }
+        catch(e:Exception) {local.delete();throw e}
+    }
+
+    internal suspend fun downloadTo(root:File,file:SubmissionFile):File {
         require(file.storagePath.matches(Regex("[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(pdf|jpg|png)"))) {
             "Ruta inválida de documento."
         }
-        val folder=File(context.filesDir,"respaldos/cloud").apply { mkdirs() }
+        val folder=File(root,"respaldos/cloud").apply { mkdirs() }
         val extension=file.storagePath.substringAfterLast('.')
         val local=File(folder,"${UUID.randomUUID()}.$extension")
         try {
@@ -187,7 +197,7 @@ class EsucarRepository(context: Context) {
                     local.outputStream().use { output -> input.copyTo(output) }
                 }
             }
-            FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",local)
+            return local
         } catch(e:Exception) {
             local.delete()
             throw e
@@ -234,4 +244,17 @@ object BuildSettings {
     val url: String get() = cl.duoc.tutorvirtual.BuildConfig.SUPABASE_URL
     val publicKey: String get() = cl.duoc.tutorvirtual.BuildConfig.SUPABASE_PUBLISHABLE_KEY
     val configured: Boolean get() = url.startsWith("https://") && publicKey.isNotBlank()
+}
+
+internal fun readEvidence(input:java.io.InputStream):ByteArray {
+    val output=java.io.ByteArrayOutputStream()
+    val buffer=ByteArray(8192)
+    while(true) {
+        val count=input.read(buffer)
+        if(count<0) break
+        require(output.size()+count<=10*1024*1024) { "Máximo 10 MB por archivo." }
+        output.write(buffer,0,count)
+    }
+    require(output.size()>0) { "El archivo seleccionado está vacío." }
+    return output.toByteArray()
 }

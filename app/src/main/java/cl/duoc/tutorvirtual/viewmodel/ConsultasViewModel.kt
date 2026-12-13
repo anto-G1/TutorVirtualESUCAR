@@ -27,6 +27,17 @@ class ConsultasViewModel(
 
         val texto = pregunta.trim()
 
+        validarConsulta(categoria,texto)?.let {return it}
+        consultas = repositorio.agregar(
+            categoria = categoria,
+            pregunta = texto
+        )
+
+        return null
+    }
+}
+
+internal fun validarConsulta(categoria:String,texto:String):String? {
         if (texto.length < 12) {
             return "La pregunta debe contener al menos 12 caracteres."
         }
@@ -44,11 +55,5 @@ class ConsultasViewModel(
             return "Selecciona una categoría válida."
         }
 
-        consultas = repositorio.agregar(
-            categoria = categoria,
-            pregunta = texto
-        )
-
-        return null
-    }
+    return null
 }

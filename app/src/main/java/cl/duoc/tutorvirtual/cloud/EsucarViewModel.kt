@@ -33,6 +33,8 @@ private fun userError(t: Throwable): String = when(t) {
     is HttpException -> when(t.code()) {
         400,401 -> "Credenciales incorrectas o sesión expirada."
         403 -> "No tienes autorización para esta acción."
+        429 -> "Demasiados intentos. Espera antes de volver a intentarlo."
+        422 -> "Revisa el correo y los requisitos de la contraseña."
         409 -> "Se detectó un conflicto. Actualiza la información."
         else -> "El servidor devolvió un error (" + t.code() + ")."
     }
@@ -57,7 +59,12 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
     internal fun access(mode:Access,email:String,password:String,code:String,done:(Access)->Unit) {
         if (mode == Access.LOGIN) { login(email,password); return }
         execute {
-            repo.account(mode,email,password,code)
+            try { repo.account(mode,email,password,code) }
+            catch(e:HttpException) {
+                if(mode in setOf(Access.RESET,Access.CONFIRM) && e.code() in listOf(400,401,403))
+                    throw IllegalArgumentException("El código o enlace no es válido o ha vencido. Solicita otro correo.")
+                throw e
+            }
             done(mode)
         }
     }
@@ -180,6 +187,18 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         mutable.update { it.copy(notice="Archivo descargado de forma privada.") }
     }
 
+
+    fun changePassword(password:String,confirmation:String,done:()->Unit) = execute {
+        check(mutable.value.profile!=null) { "Vuelve a iniciar sesión." }
+        try { repo.changePassword(password,confirmation) }
+        catch (e:HttpException) {
+            if(e.code()==422) throw IllegalArgumentException("Usa una contraseña distinta y más segura.")
+            if(e.code()==403) throw IllegalArgumentException("Vuelve a iniciar sesión antes de cambiar la contraseña.")
+            throw e
+        }
+        mutable.update { it.copy(notice="Contraseña actualizada. Usa la nueva en tu próximo inicio de sesión.") }
+        done()
+    }
 
     fun updateName(name: String) = execute {
         val profile = repo.updateName(name)

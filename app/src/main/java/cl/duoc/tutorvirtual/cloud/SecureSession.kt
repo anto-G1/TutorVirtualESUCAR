@@ -11,10 +11,16 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+interface SessionStore {
+    fun save(session:StoredSession)
+    fun load():StoredSession?
+    fun clear()
+}
+
 data class StoredSession(val token: String, val refresh: String, val uid: String, val expiresAt: Long)
 
 /** Token cifrado con Android Keystore: nunca en SharedPreferences en texto plano. */
-class SecureSession(context: Context) {
+class SecureSession(context: Context) : SessionStore {
     private val preferences = context.applicationContext.getSharedPreferences("esucar_secure_session", Context.MODE_PRIVATE)
     private val alias = "esucar_session_aes_v1"
 
@@ -29,7 +35,7 @@ class SecureSession(context: Context) {
         return generator.generateKey()
     }
 
-    fun save(session: StoredSession) {
+    override fun save(session: StoredSession) {
         val json = JSONObject().apply {
             put("token",session.token); put("refresh",session.refresh)
             put("uid",session.uid); put("expiry",session.expiresAt)
@@ -43,7 +49,7 @@ class SecureSession(context: Context) {
             .apply()
     }
 
-    fun load(): StoredSession? {
+    override fun load(): StoredSession? {
         val data = preferences.getString("data",null) ?: return null
         val iv = preferences.getString("iv",null) ?: return null
         return try {
@@ -53,5 +59,5 @@ class SecureSession(context: Context) {
             StoredSession(json.getString("token"),json.getString("refresh"),json.getString("uid"),json.getLong("expiry"))
         } catch (_: Exception) { clear(); null }
     }
-    fun clear() { preferences.edit().clear().apply() }
+    override fun clear() { preferences.edit().clear().apply() }
 }

@@ -1,4 +1,12 @@
 # Tutor Virtual ESUCAR
+## Evaluación 1.2.1 · diciembre de 2026
+
+[APK para la defensa con Spring Boot](entregables/1.2/ESUCAR-USB-1.2.1.apk) · [APK independiente del cable](entregables/1.2/ESUCAR-EFT-1.2.1.apk)
+
+Consultar primero la [guía de ejecución, firma y pruebas](docs/GUIA_EFT_1_2.md). Las instrucciones y los APK de las versiones 1.0 y 1.1 que aparecen más abajo son antecedentes. En el paquete de evaluación 1.2.1 las dos aplicaciones firmadas están en entregables/1.2 y los informes en evidencias/1.2.
+
+La edición USB usa el servicio Spring Boot para el calendario y la edición portátil conecta el calendario directamente a Supabase. El registro y la recuperación requieren que el servicio de correo tenga cuota disponible. Los límites de la verificación están en la guía.
+
 
 Aplicación **Android (Kotlin + Jetpack Compose)** para apoyar el seguimiento académico de trabajos de título de estudiantes de la Escuela de Suboficiales. Este repositorio contiene el código fuente de una **versión académica en evaluación**, no una publicación oficial de la institución.
 

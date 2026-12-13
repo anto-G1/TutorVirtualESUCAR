@@ -3,7 +3,7 @@ package cl.duoc.tutorvirtual.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import cl.duoc.tutorvirtual.data.local.EstadoEntregableDataStore
+import cl.duoc.tutorvirtual.data.local.EstadoStore
 import cl.duoc.tutorvirtual.data.model.EstadoEntregable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +20,7 @@ data class HitoEstadoUiState(
 
 class HitoEstadoViewModel(
     private val idHito: Int,
-    private val dataStore: EstadoEntregableDataStore
+    private val dataStore: EstadoStore
 ) : ViewModel() {
 
     private val _uiState =
@@ -105,7 +105,7 @@ class HitoEstadoViewModel(
 
     class Factory(
         private val idHito: Int,
-        private val dataStore: EstadoEntregableDataStore
+        private val dataStore: EstadoStore
     ) : ViewModelProvider.Factory {
 
         override fun <T : ViewModel> create(

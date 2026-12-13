@@ -13,11 +13,16 @@ private val Context.estadoDataStore by preferencesDataStore(
     name = "estados_entregables"
 )
 
+interface EstadoStore {
+    fun obtenerEstado(idHito:Int):Flow<EstadoEntregable>
+    suspend fun guardarEstado(idHito:Int,estado:EstadoEntregable)
+}
+
 class EstadoEntregableDataStore(
     private val context: Context
-) {
+) : EstadoStore {
 
-    fun obtenerEstado(idHito: Int): Flow<EstadoEntregable> {
+    override fun obtenerEstado(idHito: Int): Flow<EstadoEntregable> {
         val clave = stringPreferencesKey("estado_$idHito")
 
         return context.estadoDataStore.data.map { preferencias ->
@@ -29,7 +34,7 @@ class EstadoEntregableDataStore(
         }
     }
 
-    suspend fun guardarEstado(
+    override suspend fun guardarEstado(
         idHito: Int,
         estado: EstadoEntregable
     ) {
