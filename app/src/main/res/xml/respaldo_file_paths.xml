@@ -5,4 +5,5 @@
         name="respaldos"
         path="respaldos/" />
 
+    <cache-path name="evidence_capture" path="evidence-capture/" />
 </paths>

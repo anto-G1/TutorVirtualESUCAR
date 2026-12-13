@@ -42,8 +42,9 @@ android {
         applicationId = "cl.duoc.tutorvirtual"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1-eft"
+        buildConfigField("String", "CALENDAR_URL", kotlinString(configuration("CALENDAR_URL")))
         buildConfigField("String", "SUPABASE_URL", kotlinString(configuration("SUPABASE_URL")))
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", kotlinString(supabasePublicKey()))
 
@@ -52,6 +53,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            enableUnitTestCoverage = true
+        }
         release {
             // Release crash observado en Lenovo: IllegalAccessError en
             // kotlin.sequences tras optimización R8. Desactivar hasta

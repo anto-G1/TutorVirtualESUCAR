@@ -23,3 +23,7 @@ local.properties
 /signing.properties
 /app/signing.properties
 /release-signing.properties
+
+/backend/target/
+*.dpapi
+.env

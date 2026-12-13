@@ -53,6 +53,14 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         }
     }
 
+    internal fun access(mode:Access,email:String,password:String,code:String,done:(Access)->Unit) {
+        if (mode == Access.LOGIN) { login(email,password); return }
+        execute {
+            repo.account(mode,email,password,code)
+            done(mode)
+        }
+    }
+
     fun login(email:String,password:String)=execute {
         val profile=repo.signIn(email,password)
         mutable.update { it.copy(profile=profile) }
@@ -105,8 +113,12 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         mutable.update { it.copy(notice="Revisión registrada.") }
     }
 
-    fun uploadFile(context:Context,submission:Submission,uri:Uri)=execute {
-        repo.uploadFile(context.applicationContext,submission,uri)
+    fun uploadFile(context: Context, submission: Submission, uri: Uri, temporaryPhoto: java.io.File? = null) = execute {
+        try {
+            repo.uploadFile(context.applicationContext, submission, uri)
+        } finally {
+            temporaryPhoto?.delete()
+        }
         refreshLists()
         mutable.update { it.copy(notice="Documento guardado en el servidor.") }
     }
@@ -120,6 +132,23 @@ class EsucarViewModel(private val repo: EsucarRepository): ViewModel() {
         mutable.update { it.copy(notice="Archivo descargado de forma privada.") }
     }
 
+
+    fun updateName(name: String) = execute {
+        val profile = repo.updateName(name)
+        mutable.update { it.copy(profile = profile, notice = "Nombre actualizado.") }
+    }
+
+    fun saveEvent(id: Long?, title: String, start: String, end: String, note: String) = execute {
+        repo.saveEvent(id, title, start, end, note)
+        val events = repo.institutionalEvents()
+        mutable.update { it.copy(institutionalEvents = events, notice = "Evento guardado.") }
+    }
+
+    fun deleteEvent(id: Long) = execute {
+        repo.deleteEvent(id)
+        val events = repo.institutionalEvents()
+        mutable.update { it.copy(institutionalEvents = events, notice = "Evento eliminado.") }
+    }
 
     fun signOut() {
         repo.clearSession()

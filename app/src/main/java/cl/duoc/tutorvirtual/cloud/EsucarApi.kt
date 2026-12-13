@@ -110,6 +110,14 @@ data class CalendarEntry(
 )
 
 interface EsucarApi {
+    @POST("auth/v1/signup")
+    suspend fun register(@Header("apikey") key:String, @Body data:Credentials)
+    @POST("auth/v1/recover")
+    suspend fun recover(@Header("apikey") key:String, @Body data:Map<String,String>)
+    @POST("auth/v1/verify")
+    suspend fun verifyCode(@Header("apikey") key:String, @Body data:Map<String,String>): AuthTokens
+    @retrofit2.http.PUT("auth/v1/user")
+    suspend fun resetPassword(@Header("apikey") key:String, @Header("Authorization") token:String, @Body data:Map<String,String>)
     @POST("auth/v1/token")
     suspend fun login(
         @Header("apikey") apiKey: String,
@@ -171,6 +179,26 @@ interface EsucarApi {
         @Query("order") order: String = "starts_on.asc"
     ): List<CalendarEntry>
 
+
+    @Headers("Prefer: return=representation")
+    @POST("rest/v1/institutional_calendar_events")
+    suspend fun createEvent(@Header("apikey") key: String, @Header("Authorization") bearer: String,
+        @Body event: Map<String, Any>): List<InstitutionalEvent>
+
+    @Headers("Prefer: return=representation")
+    @retrofit2.http.PATCH("rest/v1/institutional_calendar_events")
+    suspend fun updateEvent(@Header("apikey") key: String, @Header("Authorization") bearer: String,
+        @Query("id") filter: String, @Body event: Map<String, Any>): List<InstitutionalEvent>
+
+    @Headers("Prefer: return=representation")
+    @DELETE("rest/v1/institutional_calendar_events")
+    suspend fun deleteEvent(@Header("apikey") key: String, @Header("Authorization") bearer: String,
+        @Query("id") filter: String): List<InstitutionalEvent>
+
+    @Headers("Prefer: return=representation")
+    @retrofit2.http.PATCH("rest/v1/profiles")
+    suspend fun updateName(@Header("apikey") key: String, @Header("Authorization") bearer: String,
+        @Query("id") filter: String, @Body name: Map<String, String>): List<Profile>
 
     @GET("rest/v1/institutional_calendar_events")
     suspend fun institutionalEvents(
