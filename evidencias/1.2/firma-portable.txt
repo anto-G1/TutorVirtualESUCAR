@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Tutor Virtual ESUCAR EFT, OU=Evaluacion academica, C=CL
+Signer #1 certificate SHA-256 digest: bcbce01dea5064ee8beb8ce7054298b07216cd8262a1b990b0ba4f0b28f19868
+Signer #1 certificate SHA-1 digest: ac4b847e770cc6e4cd676699bfa531a446cf1f1c
+Signer #1 certificate MD5 digest: 66d70fe1aa092b6bc23b3e361b454593
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: 4dd06300230bc5ad086566082207b44641779f7be3b4dee58e29f5954f20300e
+Signer #1 public key SHA-1 digest: 71e214c35790ea4e065dcfa70a329568f3a59dfa
+Signer #1 public key MD5 digest: 059f1ec6706cde128c66fd84ddd57fc8

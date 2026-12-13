@@ -1,0 +1,8 @@
+
+cl.duoc.tutorvirtual.PickerLiveTest:.
+
+Time: 23,548
+
+OK (1 test)
+
+

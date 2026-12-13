@@ -1,0 +1,2 @@
+<network-security-config><domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="false">localhost</domain><trust-anchors><certificates src="@raw/usb_cert"/></trust-anchors></domain-config></network-security-config>
+

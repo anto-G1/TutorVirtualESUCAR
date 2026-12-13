@@ -1,0 +1,1 @@
+ESUCAR 1.2.1 | 13 de diciembre de 2026 | PDF de prueba de 1380 bytes subido desde la tablet y descargado mediante la API autenticada de Storage. SHA-256 idéntico en origen y destino 5A8A8555DFD805EC7DF183F559263F24BAC85C9AEA2F150A56547D8F90A8CDC4. Objeto y registros de prueba retirados. Perfil restaurado sin programa y con cero entregas.
