@@ -167,6 +167,28 @@ class EsucarRepository(context: Context) {
         }
     }
 
+    suspend fun updateName(name: String): Profile {
+        val clean = name.trim()
+        require(clean.length in 1..100) { "El nombre debe tener entre 1 y 100 caracteres." }
+        val id = validSession().uid
+        return authorized { api.updateName(publicKey, it, "eq.$id", mapOf("display_name" to clean)) }
+            .singleOrNull() ?: error("No se pudo actualizar el perfil.")
+    }
+
+    suspend fun saveEvent(id: Long?, title: String, start: String, end: String, note: String) {
+        val data = institutionalEventFields(title, start, end, note)
+        val changed = authorized {
+            if (id == null) api.createEvent(publicKey, it, data + ("source_document" to MANAGED_EVENT_SOURCE))
+            else api.updateEvent(publicKey, it, "eq.$id", data)
+        }
+        check(changed.size == 1) { "El servidor no confirmó el cambio del evento." }
+    }
+
+    suspend fun deleteEvent(id: Long) {
+        val deleted = authorized { api.deleteEvent(publicKey, it, "eq.$id") }
+        check(deleted.size == 1) { "El servidor no confirmó la eliminación del evento." }
+    }
+
     suspend fun faq(): List<FaqEntry> = authorized { api.faq(publicKey,it) }
     suspend fun calendar(): List<CalendarEntry> = authorized { api.calendar(publicKey,it) }
     suspend fun institutionalEvents(): List<InstitutionalEvent> = authorized { api.institutionalEvents(publicKey,it) }

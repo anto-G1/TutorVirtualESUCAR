@@ -162,7 +162,7 @@ private fun AcademicShell(state: EsucarUiState, vm: EsucarViewModel, appearance:
                                 }
                             }
                             2 -> FaqRemotePage(state)
-                            3 -> CalendarRemotePage(state, vm::refresh)
+                            3 -> CalendarRemotePage(state, vm)
                             else -> ProfilePage(profile,state.programs,vm,appearance)
                         }
                     }
@@ -491,7 +491,29 @@ private fun ProfilePage(profile:Profile,programs:List<AcademicProgram>,vm:Esucar
     LazyColumn(contentPadding=PaddingValues(22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item { IntroSection("Cuenta académica","Mi perfil","Tu rol se determina mediante autorización del servidor.") }
         item { DetailCard("Nombre",profile.displayName.takeUnless { it.isBlank() || it.equals("Usuario",ignoreCase=true) } ?: "Nombre pendiente de actualización") }
-        item { DetailCard("Rol",if(profile.role=="TEACHER") "Profesor guía" else "Estudiante") }
+        item {
+            var name by rememberSaveable(profile.id, profile.displayName) { mutableStateOf(profile.displayName) }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nombre visible") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(onClick = { vm.updateName(name) },
+                enabled = name.trim() != profile.displayName && name.trim().length in 1..100) {
+                Text("Guardar nombre")
+            }
+        }
+        item {
+            DetailCard("Rol", when (profile.role) {
+                "STUDENT" -> "Estudiante"
+                "TEACHER" -> "Profesor guía"
+                "COORDINATOR" -> "Coordinación"
+                "ADMIN" -> "Administración"
+                else -> profile.role
+            })
+        }
         item { val program = programs.firstOrNull { it.id == profile.programId }; DetailCard("Programa", program?.let { "${it.name} · Promoción ${it.cohort}" } ?: if (profile.programId == null) "Por asignar" else "Programa académico no disponible") }
         item { Text("Apariencia",style=MaterialTheme.typography.titleMedium) }
         item { Text("Elige la visualización más cómoda para estudiar. Automático sigue la configuración de tu teléfono.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -616,10 +638,13 @@ private fun FaqRemotePage(state: EsucarUiState) {
 
 /** Separa fechas por programa del calendario general histórico de 2026. */
 @Composable
-private fun CalendarRemotePage(state: EsucarUiState, onRefresh: () -> Unit) {
+private fun CalendarRemotePage(state: EsucarUiState, vm: EsucarViewModel) {
+    val onRefresh = vm::refresh
+    val holidayVm: ChileHolidayViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val holidays by holidayVm.state.collectAsState()
     val programId = state.profile?.programId
     val programDates = state.calendar.filter { programId != null && it.programId == programId }
-    val generalDates = state.institutionalEvents.filter { it.academicYear == 2026 }
+    val generalDates = state.institutionalEvents.filter { it.academicYear == 2026 && it.sourceDocument != MANAGED_EVENT_SOURCE }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -710,6 +735,32 @@ private fun CalendarRemotePage(state: EsucarUiState, onRefresh: () -> Unit) {
                     note=event.note, source=event.sourceDocument
                 )
             }
+        }
+        val managed = state.institutionalEvents.filter { it.sourceDocument == MANAGED_EVENT_SOURCE }
+        if (managed.isNotEmpty() || state.profile?.role in setOf("COORDINATOR", "ADMIN")) {
+            item { ManagedCalendar(state, managed, vm) }
+        }
+        item {
+            Text("Feriados nacionales · ${holidayVm.year}", style = MaterialTheme.typography.titleLarge)
+        }
+        when {
+            holidays.loading -> item { Text("Consultando feriados…") }
+            holidays.failed -> item {
+                Column {
+                    Text("No fue posible consultar los feriados.")
+                    OutlinedButton(onClick = holidayVm::reload) { Text("Reintentar") }
+                }
+            }
+            holidays.holidays.isEmpty() -> item { Text("La fuente no informó feriados nacionales.") }
+        }
+        items(holidays.holidays) { holiday ->
+            CalendarItemCard(
+                title = holiday.name,
+                start = holiday.date.toString(),
+                end = null,
+                note = null,
+                source = "Nager.Date"
+            )
         }
     }
 }

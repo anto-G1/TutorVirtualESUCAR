@@ -12,6 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.IOException
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -77,6 +81,21 @@ fun EvidencePicker(
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri:Uri? ->
         if(uri!=null && submission!=null) vm.uploadFile(context,submission,uri)
     }
+    val captureDirectory = File(context.cacheDir, "evidence-capture")
+    var pendingPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSubmission by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val photo = pendingPhoto?.let { File(captureDirectory, it) }
+        val target = submission?.takeIf { it.id == pendingSubmission }
+        pendingPhoto = null
+        pendingSubmission = null
+        if (captured && photo != null && target != null && photo.length() > 0) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photo)
+            vm.uploadFile(context, target, uri, photo)
+        } else {
+            photo?.delete()
+        }
+    }
     val editable=submission?.status in setOf("NOT_STARTED","IN_PROGRESS","OBSERVED")
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Button(
@@ -84,6 +103,31 @@ fun EvidencePicker(
             enabled=editable && !loading,
             modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)
         ) { Text("Adjuntar PDF o imagen") }
+        OutlinedButton(
+            onClick = {
+                if (!captureDirectory.isDirectory && !captureDirectory.mkdirs()) {
+                    Toast.makeText(context, "No se pudo preparar la foto.", Toast.LENGTH_LONG).show()
+                } else {
+                    try {
+                        val photo = File.createTempFile("foto-", ".jpg", captureDirectory)
+                        pendingPhoto = photo.name
+                        pendingSubmission = submission?.id
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photo)
+                        camera.launch(uri)
+                    } catch (error: Exception) {
+                        if (error !is IOException && error !is ActivityNotFoundException &&
+                            error !is SecurityException && error !is IllegalArgumentException
+                        ) throw error
+                        pendingPhoto?.let { File(captureDirectory, it).delete() }
+                        pendingPhoto = null
+                        pendingSubmission = null
+                        Toast.makeText(context, "No se pudo abrir la cámara.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
+            enabled = editable && !loading && pendingPhoto == null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text("Tomar foto") }
         Text(
             when {
                 submission==null -> "Primero marca este hito en desarrollo para habilitar sus documentos."

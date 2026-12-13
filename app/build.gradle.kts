@@ -52,6 +52,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            enableUnitTestCoverage = true
+        }
         release {
             // Release crash observado en Lenovo: IllegalAccessError en
             // kotlin.sequences tras optimización R8. Desactivar hasta
