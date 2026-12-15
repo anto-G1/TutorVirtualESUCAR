@@ -1,4 +1,11 @@
 # Tutor Virtual ESUCAR
+
+## Integrantes
+
+- Antonia Gutiérrez
+- Rosa Toro
+- Javiera Reyes
+
 ## Evaluación 1.2.2 · diciembre de 2026
 
 [APK para la defensa con Spring Boot](entregables/1.2/ESUCAR-USB-1.2.2.apk) · [APK independiente del cable](entregables/1.2/ESUCAR-EFT-1.2.2.apk)
