@@ -67,8 +67,8 @@ android {
         }
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1-eft"
+        versionCode = 5
+        versionName = "1.2.2-eft"
         buildConfigField("String", "CALENDAR_URL", kotlinString(when(edition) {
             "usb" -> "https://localhost:18443/"
             "portable" -> ""

@@ -118,7 +118,7 @@ interface EsucarApi {
         @Body args:Map<String,String>): Boolean
     @POST("rest/v1/rpc/eft_manage_faq")
     suspend fun writeFaq(@Header("apikey") key:String, @Header("Authorization") bearer:String,
-        @Body args:Map<String,Any>): Boolean
+        @Body args:Map<String, @JvmSuppressWildcards Any>): Boolean
     @POST("auth/v1/signup")
     suspend fun register(@Header("apikey") key:String, @Body data:Credentials)
     @POST("auth/v1/recover")
@@ -192,12 +192,12 @@ interface EsucarApi {
     @Headers("Prefer: return=representation")
     @POST("rest/v1/institutional_calendar_events")
     suspend fun createEvent(@Header("apikey") key: String, @Header("Authorization") bearer: String,
-        @Body event: Map<String, Any>): List<InstitutionalEvent>
+        @Body event: Map<String, @JvmSuppressWildcards Any>): List<InstitutionalEvent>
 
     @Headers("Prefer: return=representation")
     @retrofit2.http.PATCH("rest/v1/institutional_calendar_events")
     suspend fun updateEvent(@Header("apikey") key: String, @Header("Authorization") bearer: String,
-        @Query("id") filter: String, @Body event: Map<String, Any>): List<InstitutionalEvent>
+        @Query("id") filter: String, @Body event: Map<String, @JvmSuppressWildcards Any>): List<InstitutionalEvent>
 
     @Headers("Prefer: return=representation")
     @DELETE("rest/v1/institutional_calendar_events")
